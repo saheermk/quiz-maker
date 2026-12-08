@@ -83,9 +83,9 @@ When **Gemini TTS Voiceover** is enabled, the post-typing hold and answer reveal
 ### Optional Gemini TTS Voiceover
 
 1. Paste your Gemini API key into the **Gemini TTS API Key** field (saved locally in `localStorage`; leave blank for SFX-only video).
-2. Click **Generate Voiceover** (or click **Download MP4** / **Generate WebM** directly — it will auto-generate if a key is present).
+2. Click **Generate Voiceover** to narrate the current `quizData` (you can click **Cancel** at any time while generating).
 3. The app calls `gemini-2.5-flash-preview-tts` (`Orus` voice) in two separate requests—one for questions and one for answers—trims silence, segments phrases using Malayalam speech weighting and RMS energy valley snapping, and locks each clip to the quiz timeline so answers are never spoken before they appear.
-4. Click **Clear VO** at any time to revert to SFX-only mode.
+4. Click **Clear VO** at any time to revert to SFX-only mode. **Preview**, **Download MP4**, and **Generate WebM** only use voiceover if you have generated it—otherwise they run immediately in SFX-only mode.
 
 ---
 

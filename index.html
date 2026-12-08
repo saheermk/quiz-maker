@@ -196,6 +196,10 @@
                     class="bg-slate-800 hover:bg-slate-900 text-white font-bold text-xs px-4 py-2.5 rounded-xl transition-all flex items-center justify-center gap-1.5 whitespace-nowrap">
                     Generate Voiceover
                 </button>
+                <button id="btn-cancel-vo" type="button" onclick="cancelVoiceover()"
+                    class="hidden bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 font-bold text-xs px-3 py-2.5 rounded-xl transition-all whitespace-nowrap">
+                    Cancel
+                </button>
                 <button id="btn-clear-vo" type="button" onclick="clearVoiceover()"
                     class="hidden bg-white hover:bg-slate-100 text-slate-600 border border-slate-200 font-bold text-xs px-3 py-2.5 rounded-xl transition-all whitespace-nowrap">
                     Clear VO
@@ -857,6 +861,9 @@
 
         function segmentIntoPhrases(buffer, texts) {
             const data = buffer.getChannelData(0);
+            if (!texts || texts.length <= 1) {
+                return [{ startSample: 0, endSample: Math.max(1, data.length) }];
+            }
             const sr = buffer.sampleRate;
             const dur = buffer.duration;
             const frameLen = Math.max(1, Math.floor(sr * 0.015));
@@ -900,11 +907,12 @@
             const cutPoints = [0];
             let accW = 0;
 
+            const minStep = Math.min(0.35, dur / (texts.length * 1.5));
             for (let i = 1; i < texts.length; i++) {
                 accW += weights[i - 1];
                 const targetT = (accW / sumW) * dur;
-                const minAllowed = cutPoints[i - 1] + 0.35;
-                const maxAllowed = dur - 0.35 * (texts.length - i);
+                const minAllowed = cutPoints[i - 1] + minStep;
+                const maxAllowed = Math.max(minAllowed, dur - minStep * (texts.length - i));
 
                 let bestIdx = -1;
                 let bestScore = Infinity;
@@ -964,7 +972,32 @@
             });
         }
 
-        async function fetchTtsClips(apiKey, texts, directive) {
+        let voAbortController = null;
+        let voOrigBtnText = 'Generate Voiceover';
+
+        function abortableSleep(ms, signal) {
+            return new Promise((resolve, reject) => {
+                if (signal && signal.aborted) return reject(new DOMException('Aborted', 'AbortError'));
+                const id = setTimeout(() => {
+                    if (signal) signal.removeEventListener('abort', onAbort);
+                    resolve();
+                }, ms);
+                function onAbort() {
+                    clearTimeout(id);
+                    reject(new DOMException('Aborted', 'AbortError'));
+                }
+                if (signal) signal.addEventListener('abort', onAbort, { once: true });
+            });
+        }
+
+        function cancelVoiceover() {
+            if (voAbortController) {
+                voAbortController.abort();
+                voAbortController = null;
+            }
+        }
+
+        async function fetchTtsClips(apiKey, texts, directive, signal) {
             const fullPrompt = `${directive}\n\n${texts.map(t => `${t} [PAUSE]`).join(' ')}`;
             const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${encodeURIComponent(apiKey)}`;
             const payload = {
@@ -981,13 +1014,20 @@
 
             let res = null;
             for (let attempt = 0; attempt < 3; attempt++) {
-                res = await fetch(url, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(payload)
-                });
+                if (signal && signal.aborted) throw new DOMException('Aborted', 'AbortError');
+                const timeoutId = setTimeout(() => { if (voAbortController) voAbortController.abort(); }, 45000);
+                try {
+                    res = await fetch(url, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload),
+                        signal
+                    });
+                } finally {
+                    clearTimeout(timeoutId);
+                }
                 if (res.ok || (res.status !== 429 && res.status < 500)) break;
-                await new Promise(r => setTimeout(r, 1200 * Math.pow(2, attempt)));
+                await abortableSleep(1200 * Math.pow(2, attempt), signal);
             }
 
             if (!res.ok) {
@@ -1034,9 +1074,17 @@
             }
             try { localStorage.setItem(GEMINI_KEY_STORAGE, apiKey); } catch (_) {}
 
+            if (voAbortController) voAbortController.abort();
+            voAbortController = new AbortController();
+            const signal = voAbortController.signal;
+
             const btn = document.getElementById('btn-gen-vo');
-            const origText = btn.textContent;
+            const cancelBtn = document.getElementById('btn-cancel-vo');
+            const clearBtn = document.getElementById('btn-clear-vo');
+            voOrigBtnText = btn.textContent;
             btn.disabled = true;
+            cancelBtn.classList.remove('hidden');
+            clearBtn.classList.add('hidden');
 
             const qTexts = items.map(it => String(it.q || '').trim());
             const aTexts = items.map(it => String((it.options && it.options[it.correct]) || '').trim());
@@ -1053,10 +1101,10 @@
 
             try {
                 // Separate Q & A calls guarantee answer audio can never bleed into question clips
-                const qClips = await fetchTtsClips(apiKey, qTexts, qDirective);
+                const qClips = await fetchTtsClips(apiKey, qTexts, qDirective, signal);
                 fakePct = Math.max(fakePct, 52);
                 btn.textContent = `Generating Answers VO… ${fakePct}%`;
-                const aClips = await fetchTtsClips(apiKey, aTexts, aDirective);
+                const aClips = await fetchTtsClips(apiKey, aTexts, aDirective, signal);
 
                 clearInterval(ticker);
                 btn.textContent = 'Aligning Timeline… 95%';
@@ -1073,18 +1121,29 @@
                 const statusEl = document.getElementById('vo-status');
                 statusEl.textContent = `VO Ready (${totalVoSec.toFixed(1)}s • ${voiceClips.length} clips)`;
                 statusEl.className = 'text-[11px] font-bold text-emerald-600';
-                document.getElementById('btn-clear-vo').classList.remove('hidden');
+                clearBtn.classList.remove('hidden');
+                cancelBtn.classList.add('hidden');
 
                 btn.textContent = 'VO Synced ✓';
-                setTimeout(() => { btn.textContent = origText; btn.disabled = false; }, 900);
+                setTimeout(() => { btn.textContent = voOrigBtnText; btn.disabled = false; }, 900);
                 return true;
             } catch (err) {
                 clearInterval(ticker);
-                btn.textContent = origText;
+                cancelBtn.classList.add('hidden');
+                btn.textContent = voOrigBtnText;
                 btn.disabled = false;
+                if (voiceClips) clearBtn.classList.remove('hidden');
+
+                if (err.name === 'AbortError') {
+                    const statusEl = document.getElementById('vo-status');
+                    statusEl.textContent = voiceClips ? statusEl.textContent : 'Voiceover cancelled (SFX only)';
+                    return false;
+                }
                 errEl.textContent = err.message || String(err);
                 errEl.classList.remove('hidden');
                 return false;
+            } finally {
+                voAbortController = null;
             }
         }
 
@@ -1283,8 +1342,7 @@
 
         async function openPreviewModal() {
             if (!parseQuizData()) return;
-            const voRes = await ensureVoiceoverIfKeyProvided();
-            if (voRes === false) return;
+            const voRes = getActiveVoiceClips();
 
             muteExportSpeakers = false;
             await initAudioEngine();
@@ -1460,20 +1518,14 @@
             return await offCtx.startRendering();
         }
 
-        async function ensureVoiceoverIfKeyProvided() {
-            const apiKey = document.getElementById('gemini-api-key').value.trim();
-            if (!apiKey) return null;
-            const currentHash = JSON.stringify(quizData);
-            if (voiceClips && voiceClipsDataHash === currentHash) return voiceClips;
-            const ok = await generateVoiceover();
-            return ok ? voiceClips : false;
+        function getActiveVoiceClips() {
+            if (!voiceClips) return null;
+            return voiceClipsDataHash === JSON.stringify(quizData) ? voiceClips : null;
         }
 
         async function startMp4Export() {
             if (!parseQuizData()) return;
-            const voRes = await ensureVoiceoverIfKeyProvided();
-            if (voRes === false) return;
-            const activeClips = voRes;
+            const activeClips = getActiveVoiceClips();
 
             await prepareRenderStage();
             document.getElementById('rec-badge-text').textContent = 'EXPORTING MP4';
@@ -1539,16 +1591,21 @@
 
                 const { segments, audioEvents, totalDuration } = buildQuizTimeline(quizData, activeClips);
 
-                setExportProgress(10, 'Mixing Audio… 10%');
+                setExportProgress(10, activeClips ? 'Mixing Voiceover & SFX… 10%' : 'Rendering SFX Audio… 10%');
                 const mixedBuf = await renderOfflineAudioMix(audioEvents, totalDuration, 48000, activeClips);
                 const ch0 = mixedBuf.getChannelData(0);
                 const ch1 = mixedBuf.getChannelData(1);
                 const chunkFrames = 1024;
                 for (let pos = 0; pos < mixedBuf.length; pos += chunkFrames) {
                     if (cancelled) throw new Error('CANCELLED');
+                    let waitMs = 0;
                     while (aEnc.encodeQueueSize > 8) {
+                        if (cancelled) throw new Error('CANCELLED');
                         if (encoderError) throw encoderError;
+                        if (aEnc.state !== 'configured') throw new Error('AudioEncoder closed');
+                        if (waitMs > 10000) throw new Error('AudioEncoder stalled');
                         await new Promise(r => setTimeout(r, 10));
+                        waitMs += 10;
                     }
                     const n = Math.min(chunkFrames, mixedBuf.length - pos);
                     const planar = new Float32Array(n * 2);
@@ -1573,9 +1630,14 @@
                     if (cancelled) throw new Error('CANCELLED');
                     if (encoderError) throw encoderError;
 
+                    let vWaitMs = 0;
                     while (vEnc.encodeQueueSize > 3) {
+                        if (cancelled) throw new Error('CANCELLED');
                         if (encoderError) throw encoderError;
+                        if (vEnc.state !== 'configured') throw new Error('VideoEncoder closed');
+                        if (vWaitMs > 10000) throw new Error('VideoEncoder stalled');
                         await new Promise(r => setTimeout(r, 15));
+                        vWaitMs += 15;
                     }
 
                     const outT = i / fps;
@@ -1634,12 +1696,10 @@
         }
 
         async function startEngine(opts = {}) {
-            let activeClips = voiceClips;
+            let activeClips = getActiveVoiceClips();
             if (!opts.stagePrepared) {
                 if (!parseQuizData()) return;
-                const voRes = await ensureVoiceoverIfKeyProvided();
-                if (voRes === false) return;
-                activeClips = voRes;
+                activeClips = getActiveVoiceClips();
                 await prepareRenderStage(true);
             }
             document.getElementById('rec-badge-text').textContent = 'GENERATING';
