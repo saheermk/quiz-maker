@@ -7,6 +7,7 @@
     <title>Quiz Maker | Saheermk</title>
     <link rel="icon" href="favicon.ico" type="image/x-icon">
     <script src="tailwind.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.3/build/mp4-muxer.min.js" defer></script>
     <style>
         @font-face {
             font-family: 'Noto Sans Malayalam';
@@ -116,6 +117,15 @@
             <h1 class="text-2xl font-black text-slate-800">Quiz Maker Advanced</h1>
 
             <div class="flex items-center gap-3">
+                <button type="button" onclick="toggleSettingsModal(true)" title="Settings"
+                    class="text-xs font-bold text-slate-600 hover:text-blue-600 bg-slate-100 hover:bg-blue-50 px-2.5 py-1.5 rounded-lg transition-colors flex items-center gap-1.5">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path>
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                    </svg>
+                    Settings
+                </button>
+                <span class="text-slate-300 text-xs">·</span>
                 <button onclick="toggleSpaManual(true)"
                     class="text-xs font-bold text-blue-600 hover:text-blue-800 transition-colors flex items-center gap-1">
                     <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
@@ -159,44 +169,179 @@
 ];</textarea>
         <p id="syntax-error" class="hidden mt-2 text-xs font-bold text-red-600">Syntax Error in quizData!</p>
 
-        <div class="mt-6">
-            <label class="block text-[10px] font-bold text-slate-400 uppercase mb-2">Theme</label>
-            <div id="theme-swatches" class="flex flex-wrap gap-4"></div>
-            <div id="custom-row" class="mt-3 items-center gap-5 text-xs font-bold text-slate-500" style="display:none">
-                <label class="flex items-center gap-2">Background
-                    <input type="color" id="custom-bg" value="#6d28d9" style="width:38px;height:30px;border:0;padding:0;background:none;cursor:pointer"></label>
-                <label class="flex items-center gap-2">Text
-                    <input type="color" id="custom-text" value="#ffffff" style="width:38px;height:30px;border:0;padding:0;background:none;cursor:pointer"></label>
+        <div class="mt-5 p-4 rounded-2xl bg-slate-50 border border-slate-200">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                <label for="gemini-api-key" class="text-[10px] font-bold text-slate-500 uppercase tracking-wider">
+                    Gemini TTS API Key <span class="text-slate-400 font-semibold normal-case">(Optional — for AI Voiceover)</span>
+                </label>
+                <span id="vo-status" class="text-[11px] font-bold text-slate-400">SFX only (no voiceover)</span>
             </div>
-            <label class="mt-3 flex items-center gap-2 text-sm font-semibold text-slate-700 cursor-pointer">
-                <input type="checkbox" id="marks-toggle" class="w-4 h-4"> Falling ? background
-            </label>
-            <div id="recent-wrap" class="mt-4" style="display:none">
-                <div class="text-[10px] font-bold text-slate-400 uppercase mb-2">Recent</div>
-                <div id="recent-chips" class="flex flex-wrap gap-2"></div>
+            <div class="flex flex-col sm:flex-row gap-2.5">
+                <div class="relative flex-1">
+                    <input id="gemini-api-key" type="password" autocomplete="off"
+                        placeholder="Paste AIza... Gemini API Key (optional)"
+                        class="w-full pl-3.5 pr-10 py-2.5 bg-white rounded-xl border border-slate-200 text-sm text-slate-700 outline-none focus:border-blue-500 transition-colors" />
+                    <button type="button" onclick="toggleApiKeyVisibility()" aria-label="Toggle API key visibility"
+                        class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1">
+                        <svg id="eye-icon-show" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                        </svg>
+                        <svg id="eye-icon-hide" class="w-4 h-4 hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21" />
+                        </svg>
+                    </button>
+                </div>
+                <button id="btn-gen-vo" type="button" onclick="generateVoiceover()"
+                    class="bg-slate-800 hover:bg-slate-900 text-white font-bold text-xs px-4 py-2.5 rounded-xl transition-all flex items-center justify-center gap-1.5 whitespace-nowrap">
+                    Generate Voiceover
+                </button>
+                <button id="btn-clear-vo" type="button" onclick="clearVoiceover()"
+                    class="hidden bg-white hover:bg-slate-100 text-slate-600 border border-slate-200 font-bold text-xs px-3 py-2.5 rounded-xl transition-all whitespace-nowrap">
+                    Clear VO
+                </button>
             </div>
+            <p id="vo-error" class="hidden mt-2 text-xs font-bold text-red-600"></p>
         </div>
 
-        <div class="mt-6 flex flex-col sm:flex-row gap-4">
-            <div class="flex-1">
-                <label class="block text-[10px] font-bold text-slate-400 uppercase mb-1">Video Format</label>
-                <select id="video-format"
-                    class="w-full p-3 bg-slate-50 rounded-xl border border-slate-200 text-sm font-semibold text-slate-700 outline-none focus:border-blue-500 transition-colors">
-                    <option value="reel">Reel / Shorts (9:16)</option>
-                    <option value="video">Standard Video (16:9)</option>
-                </select>
+        <div class="mt-6 flex flex-col sm:flex-row gap-3">
+            <button id="btn-preview" type="button" onclick="openPreviewModal()"
+                class="bg-slate-900 hover:bg-slate-800 text-white font-bold px-6 py-4 rounded-xl transition-all flex items-center justify-center gap-2 sm:w-auto w-full">
+                <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
+                    <path d="M8 5v14l11-7z"></path>
+                </svg>
+                Preview
+            </button>
+            <button id="btn-export-mp4" onclick="startMp4Export()"
+                class="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-bold px-6 py-4 rounded-xl shadow-xl shadow-blue-200 transition-all flex items-center justify-center gap-2">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3"></path>
+                </svg>
+                Download MP4
+            </button>
+            <button id="btn-export-webm" onclick="startEngine()"
+                class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold px-5 py-4 rounded-xl border border-slate-200 transition-all flex items-center justify-center gap-2 sm:w-auto w-full">
+                Generate WebM
+            </button>
+        </div>
+    </div>
+
+    <!-- Settings Modal -->
+    <div id="settings-modal" onclick="if(event.target===this) toggleSettingsModal(false)"
+        class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm hidden items-center justify-center p-4 z-50">
+        <div class="bg-white rounded-3xl shadow-2xl border border-slate-200 w-full max-w-md p-6">
+            <div class="flex justify-between items-center pb-4 border-b border-slate-100">
+                <h2 class="text-lg font-black text-slate-800 flex items-center gap-2">
+                    <svg class="w-5 h-5 text-blue-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path>
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                    </svg>
+                    Video &amp; Theme Settings
+                </h2>
+                <button type="button" onclick="toggleSettingsModal(false)" class="text-slate-400 hover:text-slate-600 p-1">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path>
+                    </svg>
+                </button>
             </div>
-            <div class="flex-1 hidden md:block">
-                <label class="block text-[10px] font-bold text-slate-400 uppercase mb-1">Target Quality</label>
-                <div
-                    class="flex items-center p-3 bg-slate-50 rounded-xl border border-slate-200 text-sm font-semibold text-slate-700">
-                    1080p • 30 FPS • WebM
+
+            <div class="mt-5">
+                <label class="block text-[10px] font-bold text-slate-400 uppercase mb-2">Theme</label>
+                <div id="theme-swatches" class="flex flex-wrap gap-4"></div>
+                <div id="custom-row" class="mt-3 items-center gap-5 text-xs font-bold text-slate-500" style="display:none">
+                    <label class="flex items-center gap-2">Background
+                        <input type="color" id="custom-bg" value="#6d28d9" style="width:38px;height:30px;border:0;padding:0;background:none;cursor:pointer"></label>
+                    <label class="flex items-center gap-2">Text
+                        <input type="color" id="custom-text" value="#ffffff" style="width:38px;height:30px;border:0;padding:0;background:none;cursor:pointer"></label>
+                </div>
+                <label class="mt-4 flex items-center gap-2 text-sm font-semibold text-slate-700 cursor-pointer">
+                    <input type="checkbox" id="marks-toggle" class="w-4 h-4"> Falling ? background
+                </label>
+                <div id="recent-wrap" class="mt-4" style="display:none">
+                    <div class="text-[10px] font-bold text-slate-400 uppercase mb-2">Recent</div>
+                    <div id="recent-chips" class="flex flex-wrap gap-2"></div>
                 </div>
             </div>
-            <button onclick="startEngine()"
-                class="bg-blue-600 hover:bg-blue-700 text-white font-bold px-8 py-4 rounded-xl shadow-xl shadow-blue-200 transition-all flex items-center justify-center gap-2 sm:w-auto w-full">
-                Generate Video
+
+            <div class="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-[10px] font-bold text-slate-400 uppercase mb-1">Video Format</label>
+                    <select id="video-format"
+                        class="w-full p-2.5 bg-slate-50 rounded-xl border border-slate-200 text-sm font-semibold text-slate-700 outline-none focus:border-blue-500 transition-colors">
+                        <option value="reel">Reel / Shorts (9:16)</option>
+                        <option value="video">Standard Video (16:9)</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-[10px] font-bold text-slate-400 uppercase mb-1">Target Quality</label>
+                    <div class="flex items-center p-2.5 bg-slate-50 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 h-[42px]">
+                        1080p • 30 FPS • MP4 / WebM
+                    </div>
+                </div>
+            </div>
+
+            <button type="button" onclick="toggleSettingsModal(false)"
+                class="mt-6 w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-xl transition-all">
+                Done
             </button>
+        </div>
+    </div>
+
+    <!-- Preview Popup Modal -->
+    <div id="preview-modal" onclick="if(event.target===this) closePreviewModal()"
+        class="fixed inset-0 bg-slate-900/75 backdrop-blur-sm hidden items-center justify-center p-4 z-50">
+        <div class="bg-white rounded-3xl shadow-2xl border border-slate-200 w-full max-w-2xl p-5 flex flex-col items-center">
+            <div class="w-full flex justify-between items-center pb-3 border-b border-slate-100">
+                <div>
+                    <h2 class="text-base font-black text-slate-800">Quiz Preview</h2>
+                    <p id="preview-time-label" class="text-xs font-semibold text-slate-400">0.0s / 0.0s</p>
+                </div>
+                <button type="button" onclick="closePreviewModal()" class="text-slate-400 hover:text-slate-600 p-1">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path>
+                    </svg>
+                </button>
+            </div>
+
+            <div id="preview-canvas-wrap" class="mt-4 bg-black rounded-2xl overflow-hidden border-4 border-slate-800 shadow-xl" style="width:260px; aspect-ratio:9/16;">
+                <canvas id="previewCanvas" width="1080" height="1920" class="w-full h-full object-contain bg-white"></canvas>
+            </div>
+
+            <div class="w-full mt-4 px-1">
+                <input id="preview-scrubber" type="range" min="0" max="1000" value="0"
+                    oninput="onPreviewScrub(this.value)"
+                    class="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-blue-600" />
+            </div>
+
+            <div class="w-full mt-3 flex flex-wrap items-center justify-center gap-2">
+                <button type="button" onclick="skipPreview(-5)"
+                    class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs px-3 py-2.5 rounded-xl border border-slate-200 transition-all">
+                    -5s
+                </button>
+                <button id="btn-preview-play" type="button" onclick="togglePreviewPlay()"
+                    class="bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs px-4 py-2.5 rounded-xl transition-all">
+                    Pause
+                </button>
+                <button type="button" onclick="skipPreview(5)"
+                    class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs px-3 py-2.5 rounded-xl border border-slate-200 transition-all">
+                    +5s
+                </button>
+                <button type="button" onclick="restartPreview()"
+                    class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 transition-all">
+                    Replay
+                </button>
+                <button type="button" onclick="closePreviewModal(); startMp4Export();"
+                    class="bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs px-4 py-2.5 rounded-xl shadow transition-all flex items-center gap-1.5">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3"></path>
+                    </svg>
+                    Download MP4
+                </button>
+                <button type="button" onclick="closePreviewModal(); startEngine();"
+                    class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs px-4 py-2.5 rounded-xl border border-slate-200 transition-all">
+                    Download WebM
+                </button>
+            </div>
         </div>
     </div>
 
@@ -262,11 +407,13 @@
                             d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z">
                         </path>
                     </svg>
-                    Procedural Audio Paths
+                    Procedural Audio &amp; Optional Gemini TTS Voiceover
                 </h3>
-                <p>The audio engine generates standard percussive ticks and simulated mechanical keyboard sound effects
-                    entirely offline using browser AudioContext APIs. These procedurally generated sound effects are
-                    mixed in real-time with the canvas video stream during export.</p>
+                <p>The audio engine synthesizes mechanical keyboard clicks, option pops, countdown ticks, and answer
+                    chimes offline using the Web Audio API. Optionally, paste a <strong>Gemini TTS API Key</strong>
+                    (saved locally in your browser) and click <strong>Generate Voiceover</strong> to narrate each
+                    question and answer using Gemini's <code>Orus</code> voice—the quiz timeline automatically adjusts
+                    to match the spoken audio.</p>
             </div>
 
             <div>
@@ -277,44 +424,114 @@
                             d="M15 15l-2 5L9 9l11 4-5 2zm0 0l5 5M7.188 2.239l.777 2.897M5.136 7.965l-2.898-.777M13.95 4.05l-2.122 2.122m-5.657 5.656l-2.12 2.122">
                         </path>
                     </svg>
-                    Export Requirements
+                    MP4 &amp; WebM Export Requirements
                 </h3>
-                <p>For high-fidelity outputs, you must keep the page tab visible and in the foreground. Browsers
-                    throttle animation frames and mute audio stream capture when the tab is hidden, which can lead to
-                    desynchronized video frames or empty audio.</p>
+                <p><strong>Download MP4</strong> uses WebCodecs (H.264 + AAC) with <code>mp4-muxer</code> and
+                    <code>OfflineAudioContext</code> for deterministic, frame-accurate MP4 export (automatically falling
+                    back to <code>MediaRecorder</code> if unsupported). When using <strong>Generate WebM</strong>, keep
+                    the page tab visible and in the foreground so the browser does not throttle live frame capture.</p>
             </div>
         </div>
     </div>
 
-    <!-- Live Renderer -->
-    <div id="ui-render" class="hidden text-center">
+    <!-- Live Renderer / Export Progress Card -->
+    <div id="ui-render" class="config-panel hidden text-center" style="max-width:480px;">
         <div class="preview-wrapper mx-auto">
             <div class="rec-label">
-                <span class="w-2 h-2 bg-white rounded-full"></span> GENERATING
+                <span class="w-2 h-2 bg-white rounded-full"></span> <span id="rec-badge-text">GENERATING</span>
             </div>
             <canvas id="offscreenCanvas" width="1080" height="1920"></canvas>
         </div>
-        <div id="status-msg" class="mt-8 text-xl font-bold text-blue-600">Preparing quiz video...</div>
-        <p class="text-slate-400 text-xs mt-2">Please keep this tab active while the video is being generated.</p>
+        <div id="status-msg" class="mt-2 text-lg font-bold text-blue-600">Preparing quiz video...</div>
+        <div id="export-progress-wrap" class="w-full mt-4">
+            <div class="flex justify-between text-xs font-bold text-slate-500 mb-1.5">
+                <span>Export Progress</span>
+                <span id="export-progress-pct">0%</span>
+            </div>
+            <div class="w-full h-3 bg-slate-200 rounded-full overflow-hidden">
+                <div id="export-progress-bar" class="h-full bg-blue-600 transition-all duration-150" style="width:0%"></div>
+            </div>
+        </div>
+        <p id="status-sub" class="text-slate-400 text-xs mt-3">Exporting silently in the background. You will hear a chime when finished.</p>
+        <div class="mt-5 flex items-center justify-center gap-3 flex-wrap">
+            <a id="direct-download-link" class="hidden bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm px-5 py-2.5 rounded-xl shadow transition-all cursor-pointer" style="text-decoration:none;">
+                Save File
+            </a>
+            <button id="btn-cancel-export" onclick="cancelActiveExport()" class="hidden bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 font-bold text-sm px-5 py-2.5 rounded-xl transition-all">
+                Cancel
+            </button>
+            <button id="btn-back-setup" onclick="backToSetup()" class="hidden bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 font-bold text-sm px-5 py-2.5 rounded-xl transition-all">
+                Back to Editor
+            </button>
+        </div>
     </div>
 
     <script>
-        function toggleSpaManual(show) {
-            if (show) {
-                document.getElementById('ui-setup').classList.add('hidden');
-                document.getElementById('ui-manual').classList.remove('hidden');
+        const BASE_PATH = (() => {
+            let p = window.location.pathname.replace(/\/+$/, '');
+            if (p.endsWith('/manual')) p = p.slice(0, -'/manual'.length);
+            else if (p.endsWith('/index.html')) p = p.slice(0, -'/index.html'.length);
+            return p;
+        })();
+
+        function syncRouteFromPath() {
+            const p = window.location.pathname.replace(/\/+$/, '');
+            const isManual = p.endsWith('/manual');
+            const setupEl = document.getElementById('ui-setup');
+            const manualEl = document.getElementById('ui-manual');
+            const renderEl = document.getElementById('ui-render');
+
+            if (isManual) {
+                if (typeof previewState !== 'undefined' && previewState.active) closePreviewModal();
+                toggleSettingsModal(false);
+                if (renderEl) renderEl.classList.add('hidden');
+                setupEl.classList.add('hidden');
+                manualEl.classList.remove('hidden');
+                document.title = 'User Manual | Quiz Maker';
             } else {
-                document.getElementById('ui-manual').classList.add('hidden');
-                document.getElementById('ui-setup').classList.remove('hidden');
+                manualEl.classList.add('hidden');
+                if (renderEl && renderEl.classList.contains('hidden')) {
+                    setupEl.classList.remove('hidden');
+                }
+                document.title = 'Quiz Maker | Saheermk';
             }
+        }
+
+        function toggleSpaManual(show) {
+            const targetPath = show ? `${BASE_PATH}/manual` : `${BASE_PATH}/`;
+            if (window.location.pathname !== targetPath) {
+                try {
+                    window.history.pushState({ manual: !!show }, '', targetPath);
+                } catch (_) {}
+            }
+            syncRouteFromPath();
+        }
+
+        window.addEventListener('popstate', syncRouteFromPath);
+        syncRouteFromPath();
+
+        function toggleSettingsModal(show) {
+            const modal = document.getElementById('settings-modal');
+            modal.classList.toggle('hidden', !show);
+            modal.classList.toggle('flex', show);
         }
 
         let quizData = [];
         let audioCtx, streamDest, mediaRecorder, tickBuffer, thockBuf, tickClickBuf, clackBuf, wakeLock = null;
         let recordedChunks = [];
         let cancelled = false;
-        const canvas = document.getElementById('offscreenCanvas');
-        const ctx = canvas.getContext('2d', { alpha: false, willReadFrequently: true });
+        let muteExportSpeakers = false;
+        const GEMINI_KEY_STORAGE = 'quizMakerGeminiKey';
+        const FIXED_STUDIO_VOICE = 'Orus';
+        let voiceClips = null;
+        let voiceClipsDataHash = '';
+        let canvas = document.getElementById('offscreenCanvas');
+        let ctx = canvas.getContext('2d', { alpha: false, willReadFrequently: true });
+
+        function setRenderTarget(targetCanvas) {
+            canvas = targetCanvas;
+            ctx = canvas.getContext('2d', { alpha: false, willReadFrequently: true });
+        }
 
         // Keep Screen Active — re-acquire on visibility change (browser releases it when tab is hidden)
         async function lockScreen() {
@@ -329,61 +546,56 @@
             }
         });
 
-        // Professional Audio Path
-        async function initAudioEngine() {
-            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-            if (audioCtx.state === 'suspended') await audioCtx.resume();
-
-            streamDest = audioCtx.createMediaStreamDestination();
-
-            // Generate standard 'Percussive Tick'
-            const sr = audioCtx.sampleRate;
-            tickBuffer = audioCtx.createBuffer(1, sr * 0.1, sr);
-            const data = tickBuffer.getChannelData(0);
+        // Professional Audio Path (shared between live AudioContext and OfflineAudioContext)
+        function createAudioBuffers(ctx) {
+            const sr = ctx.sampleRate;
+            const tickBuf = ctx.createBuffer(1, Math.floor(sr * 0.1), sr);
+            const data = tickBuf.getChannelData(0);
             for (let i = 0; i < data.length; i++) {
                 const t = i / sr;
                 data[i] = Math.sin(2 * Math.PI * 1100 * t) * Math.exp(-60 * t);
             }
 
-            // Pre-build mechanical key-click buffers once so keystrokes fire with zero allocation lag
             const buildNoiseBuf = (dur, decay) => {
                 const frames = Math.floor(sr * dur);
-                const buf = audioCtx.createBuffer(1, frames, sr);
+                const buf = ctx.createBuffer(1, frames, sr);
                 const ch = buf.getChannelData(0);
                 for (let i = 0; i < frames; i++) {
                     ch[i] = (Math.random() * 2 - 1) * Math.exp(-i / (sr * decay));
                 }
                 return buf;
             };
-            thockBuf = buildNoiseBuf(0.06, 0.012);
-            tickClickBuf = buildNoiseBuf(0.018, 0.004);
-            clackBuf = buildNoiseBuf(0.012, 0.003);
 
-            // Silent hum to prevent the stream from clipping or sleeping
-            const noise = audioCtx.createGain();
-            noise.gain.value = 0.00001;
-            const osc = audioCtx.createOscillator();
-            osc.connect(noise); noise.connect(streamDest);
-            osc.start();
+            return {
+                tickBuffer: tickBuf,
+                thockBuf: buildNoiseBuf(0.06, 0.012),
+                tickClickBuf: buildNoiseBuf(0.018, 0.004),
+                clackBuf: buildNoiseBuf(0.012, 0.003)
+            };
         }
 
-        function triggerTick() {
-            const src = audioCtx.createBufferSource();
-            src.buffer = tickBuffer;
-            const gain = audioCtx.createGain();
+        function connectToDests(node, dests) {
+            for (const d of dests) {
+                if (d) node.connect(d);
+            }
+        }
+
+        function scheduleTick(ctx, dests, bufs, when) {
+            const src = ctx.createBufferSource();
+            src.buffer = bufs.tickBuffer;
+            const gain = ctx.createGain();
             gain.gain.value = 0.7;
             src.connect(gain);
-            gain.connect(streamDest);
-            gain.connect(audioCtx.destination);
-            src.start(audioCtx.currentTime);
+            connectToDests(gain, dests);
+            src.start(when);
         }
 
-        function triggerOptionsPop() {
+        function scheduleOptionsPop(ctx, dests, when) {
             const baseFreqs = [420, 490, 560, 640];
             baseFreqs.forEach((f, idx) => {
-                const t = audioCtx.currentTime + idx * 0.09;
-                const osc = audioCtx.createOscillator();
-                const gain = audioCtx.createGain();
+                const t = when + idx * 0.09;
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
                 osc.type = 'sine';
                 osc.frequency.setValueAtTime(f * 0.75, t);
                 osc.frequency.exponentialRampToValueAtTime(f * 1.25, t + 0.055);
@@ -391,26 +603,25 @@
                 gain.gain.linearRampToValueAtTime(0.24, t + 0.01);
                 gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.095);
                 osc.connect(gain);
-                gain.connect(audioCtx.destination);
-                gain.connect(streamDest);
+                connectToDests(gain, dests);
                 osc.start(t);
                 osc.stop(t + 0.1);
             });
         }
 
-        function triggerRightAnswer() {
+        function scheduleRightAnswer(ctx, dests, when) {
             const notes = [
                 { f: 880, delay: 0, dur: 0.14 },     // A5
                 { f: 1318.51, delay: 0.07, dur: 0.4 } // E6
             ];
             notes.forEach(n => {
-                const t = audioCtx.currentTime + n.delay;
-                const osc = audioCtx.createOscillator();
-                const gain = audioCtx.createGain();
+                const t = when + n.delay;
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
                 osc.type = 'square';
                 osc.frequency.setValueAtTime(n.f, t);
 
-                const lp = audioCtx.createBiquadFilter();
+                const lp = ctx.createBiquadFilter();
                 lp.type = 'lowpass';
                 lp.frequency.setValueAtTime(4200, t);
                 lp.frequency.exponentialRampToValueAtTime(1200, t + n.dur);
@@ -421,117 +632,1021 @@
 
                 osc.connect(lp);
                 lp.connect(gain);
-                gain.connect(audioCtx.destination);
-                gain.connect(streamDest);
+                connectToDests(gain, dests);
                 osc.start(t);
                 osc.stop(t + n.dur + 0.02);
             });
         }
 
-        function triggerKeyClick() {
-            const now = audioCtx.currentTime;
-
+        function scheduleKeyClick(ctx, dests, bufs, when) {
             // --- Layer 1: Thock body (low-mid punch) ---
-            const thockSrc = audioCtx.createBufferSource();
-            thockSrc.buffer = thockBuf;
-
-            const thockBP = audioCtx.createBiquadFilter();
+            const thockSrc = ctx.createBufferSource();
+            thockSrc.buffer = bufs.thockBuf;
+            const thockBP = ctx.createBiquadFilter();
             thockBP.type = 'bandpass';
             thockBP.frequency.value = 420;
             thockBP.Q.value = 1.2;
-
-            const thockGain = audioCtx.createGain();
-            thockGain.gain.setValueAtTime(0.35, now);
-            thockGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.055);
-
+            const thockGain = ctx.createGain();
+            thockGain.gain.setValueAtTime(0.35, when);
+            thockGain.gain.exponentialRampToValueAtTime(0.0001, when + 0.055);
             thockSrc.connect(thockBP);
             thockBP.connect(thockGain);
-            thockGain.connect(audioCtx.destination);
+            connectToDests(thockGain, dests);
 
             // --- Layer 2: Tick (high plastic snap) ---
-            const tickSrc = audioCtx.createBufferSource();
-            tickSrc.buffer = tickClickBuf;
-
-            const tickHP = audioCtx.createBiquadFilter();
+            const tickSrc = ctx.createBufferSource();
+            tickSrc.buffer = bufs.tickClickBuf;
+            const tickHP = ctx.createBiquadFilter();
             tickHP.type = 'highpass';
             tickHP.frequency.value = 3500;
-
-            const tickGain = audioCtx.createGain();
-            tickGain.gain.setValueAtTime(0.22, now);
-            tickGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.015);
-
+            const tickGain = ctx.createGain();
+            tickGain.gain.setValueAtTime(0.22, when);
+            tickGain.gain.exponentialRampToValueAtTime(0.0001, when + 0.015);
             tickSrc.connect(tickHP);
             tickHP.connect(tickGain);
-            tickGain.connect(audioCtx.destination);
+            connectToDests(tickGain, dests);
 
             // --- Layer 3: Subtle key-up "clack" echo (4ms later) ---
-            const clackSrc = audioCtx.createBufferSource();
-            clackSrc.buffer = clackBuf;
-
-            const clackBP = audioCtx.createBiquadFilter();
+            const clackSrc = ctx.createBufferSource();
+            clackSrc.buffer = bufs.clackBuf;
+            const clackBP = ctx.createBiquadFilter();
             clackBP.type = 'bandpass';
             clackBP.frequency.value = 900;
             clackBP.Q.value = 2.0;
-
-            const clackGain = audioCtx.createGain();
-            clackGain.gain.setValueAtTime(0.09, now + 0.004);
-            clackGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.018);
-
+            const clackGain = ctx.createGain();
+            clackGain.gain.setValueAtTime(0.09, when + 0.004);
+            clackGain.gain.exponentialRampToValueAtTime(0.0001, when + 0.018);
             clackSrc.connect(clackBP);
             clackBP.connect(clackGain);
-            clackGain.connect(audioCtx.destination);
+            connectToDests(clackGain, dests);
 
-            // Fire all layers
-            thockSrc.start(now);
-            tickSrc.start(now);
-            clackSrc.start(now + 0.004);
-
-            // Route to streamDest so it gets recorded in the video export
-            thockGain.connect(streamDest);
-            tickGain.connect(streamDest);
-            clackGain.connect(streamDest);
+            thockSrc.start(when);
+            tickSrc.start(when);
+            clackSrc.start(when + 0.004);
         }
 
-        async function startEngine() {
+        async function initAudioEngine() {
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            if (audioCtx.state === 'suspended') await audioCtx.resume();
+
+            streamDest = audioCtx.createMediaStreamDestination();
+            const bufs = createAudioBuffers(audioCtx);
+            tickBuffer = bufs.tickBuffer;
+            thockBuf = bufs.thockBuf;
+            tickClickBuf = bufs.tickClickBuf;
+            clackBuf = bufs.clackBuf;
+
+            // Silent hum to prevent the stream from clipping or sleeping
+            const noise = audioCtx.createGain();
+            noise.gain.value = 0.00001;
+            const osc = audioCtx.createOscillator();
+            osc.connect(noise); noise.connect(streamDest);
+            osc.start();
+        }
+
+        function liveAudioDests() {
+            const dests = [];
+            if (!muteExportSpeakers && audioCtx) dests.push(audioCtx.destination);
+            if (streamDest) dests.push(streamDest);
+            return dests;
+        }
+
+        function triggerTick() {
+            scheduleTick(audioCtx, liveAudioDests(), { tickBuffer }, audioCtx.currentTime);
+        }
+
+        function triggerOptionsPop() {
+            scheduleOptionsPop(audioCtx, liveAudioDests(), audioCtx.currentTime);
+        }
+
+        function triggerRightAnswer() {
+            scheduleRightAnswer(audioCtx, liveAudioDests(), audioCtx.currentTime);
+        }
+
+        function triggerKeyClick() {
+            scheduleKeyClick(audioCtx, liveAudioDests(), { thockBuf, tickClickBuf, clackBuf }, audioCtx.currentTime);
+        }
+
+        function triggerVoiceClip(clip) {
+            if (!clip || !clip.buffer || !audioCtx) return;
+            const src = audioCtx.createBufferSource();
+            src.buffer = clip.buffer;
+            for (const d of liveAudioDests()) src.connect(d);
+            src.start(audioCtx.currentTime);
+        }
+
+        async function playExportDoneSfx() {
+            try {
+                if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                if (audioCtx.state === 'suspended') await audioCtx.resume();
+                const now = audioCtx.currentTime;
+                const notes = [1046.5, 1318.51, 1567.98]; // C6, E6, G6
+                notes.forEach((freq, idx) => {
+                    const t = now + idx * 0.08;
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(freq, t);
+                    gain.gain.setValueAtTime(0.0001, t);
+                    gain.gain.linearRampToValueAtTime(0.16, t + 0.015);
+                    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.35);
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start(t);
+                    osc.stop(t + 0.38);
+                });
+            } catch (_) {}
+        }
+
+        // ---------- GEMINI TTS & ZERO-DRIFT RMS PHRASE SEGMENTATION ----------
+        function toggleApiKeyVisibility() {
+            const input = document.getElementById('gemini-api-key');
+            const showIcon = document.getElementById('eye-icon-show');
+            const hideIcon = document.getElementById('eye-icon-hide');
+            const isHidden = input.type === 'password';
+            input.type = isHidden ? 'text' : 'password';
+            showIcon.classList.toggle('hidden', isHidden);
+            hideIcon.classList.toggle('hidden', !isHidden);
+        }
+
+        function clearVoiceover() {
+            voiceClips = null;
+            voiceClipsDataHash = '';
+            document.getElementById('vo-status').textContent = 'SFX only (no voiceover)';
+            document.getElementById('vo-status').className = 'text-[11px] font-bold text-slate-400';
+            document.getElementById('btn-clear-vo').classList.add('hidden');
+            document.getElementById('vo-error').classList.add('hidden');
+        }
+
+        function estimateMalayalamSpeechWeight(text) {
+            const clean = (text || '').trim();
+            if (!clean) return 1;
+            const words = clean.split(/\s+/).filter(Boolean).length;
+            const punct = (clean.match(/[.,!?—–…:"']/g) || []).length;
+            return Math.max(1, clean.length * 0.65 + words * 2.4 + punct * 1.8);
+        }
+
+        function pcm16ToAudioBuffer(ctxTarget, base64, sampleRate = 24000) {
+            const bin = atob(base64);
+            const bytes = new Uint8Array(bin.length);
+            for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+            const view = new DataView(bytes.buffer);
+            const numSamples = Math.floor(bytes.byteLength / 2);
+            const buf = ctxTarget.createBuffer(1, numSamples, sampleRate);
+            const ch = buf.getChannelData(0);
+            for (let i = 0; i < numSamples; i++) {
+                ch[i] = view.getInt16(i * 2, true) / 32768.0;
+            }
+            return buf;
+        }
+
+        function trimAudioSilence(ctxTarget, buffer, threshold = 0.012) {
+            const data = buffer.getChannelData(0);
+            const sr = buffer.sampleRate;
+            let start = 0;
+            let end = data.length - 1;
+            while (start < data.length && Math.abs(data[start]) < threshold) start++;
+            while (end > start && Math.abs(data[end]) < threshold) end--;
+            start = Math.max(0, start - Math.floor(sr * 0.02));
+            end = Math.min(data.length, end + Math.floor(sr * 0.04));
+            const len = Math.max(Math.floor(sr * 0.5), end - start);
+            const out = ctxTarget.createBuffer(1, len, sr);
+            out.getChannelData(0).set(data.subarray(start, Math.min(data.length, start + len)));
+            return out;
+        }
+
+        function findBestLocalEnergyValley(samples, sampleRate, targetSample, windowSec = 0.75, minSample = 0, maxSample = samples.length - 1) {
+            const frameLen = Math.max(1, Math.floor(sampleRate * 0.015));
+            const numFrames = Math.floor(samples.length / frameLen);
+            if (numFrames < 4) return Math.max(minSample, Math.min(maxSample, targetSample));
+
+            const targetT = targetSample / sampleRate;
+            const minT = minSample / sampleRate;
+            const maxT = maxSample / sampleRate;
+            const fLo = Math.max(0, Math.floor((Math.max(minT, targetT - windowSec) * sampleRate) / frameLen));
+            const fHi = Math.min(numFrames - 1, Math.ceil((Math.min(maxT, targetT + windowSec) * sampleRate) / frameLen));
+
+            const frameRms = (f) => {
+                let sumSq = 0;
+                const base = f * frameLen;
+                for (let j = 0; j < frameLen; j++) {
+                    const s = samples[base + j] || 0;
+                    sumSq += s * s;
+                }
+                return Math.sqrt(sumSq / frameLen);
+            };
+
+            let bestScore = Infinity;
+            let bestSample = Math.max(minSample, Math.min(maxSample, targetSample));
+            for (let f = fLo; f <= fHi; f++) {
+                const ft = (f * frameLen) / sampleRate;
+                if (ft < minT || ft > maxT) continue;
+                const ePrev = frameRms(Math.max(0, f - 1));
+                const eCurr = frameRms(f);
+                const eNext = frameRms(Math.min(numFrames - 1, f + 1));
+                const localEnergy = ePrev * 0.25 + eCurr * 0.50 + eNext * 0.25;
+                const distPenalty = Math.abs(ft - targetT) * 0.032;
+                const score = localEnergy + distPenalty;
+                if (score < bestScore) {
+                    bestScore = score;
+                    bestSample = Math.floor(ft * sampleRate);
+                }
+            }
+            return Math.max(minSample, Math.min(maxSample, bestSample));
+        }
+
+        function segmentIntoPhrases(buffer, texts) {
+            const data = buffer.getChannelData(0);
+            const sr = buffer.sampleRate;
+            const dur = buffer.duration;
+            const frameLen = Math.max(1, Math.floor(sr * 0.015));
+            const numFrames = Math.floor(data.length / frameLen);
+
+            const rms = new Float32Array(numFrames);
+            const sorted = new Float32Array(numFrames);
+            for (let f = 0; f < numFrames; f++) {
+                let sumSq = 0;
+                const base = f * frameLen;
+                for (let j = 0; j < frameLen; j++) {
+                    const s = data[base + j] || 0;
+                    sumSq += s * s;
+                }
+                const v = Math.sqrt(sumSq / frameLen);
+                rms[f] = v;
+                sorted[f] = v;
+            }
+            sorted.sort();
+            const noiseFloor = sorted[Math.floor(numFrames * 0.12)] || 0.004;
+            const peakRms = sorted[Math.floor(numFrames * 0.96)] || 0.1;
+            const threshold = Math.max(0.010, Math.min(0.035, noiseFloor * 2.4 + peakRms * 0.045));
+
+            const gaps = [];
+            let inGap = false;
+            let gapStart = 0;
+            for (let f = 0; f < numFrames; f++) {
+                const t = (f * frameLen) / sr;
+                if (rms[f] < threshold) {
+                    if (!inGap) { inGap = true; gapStart = t; }
+                } else if (inGap) {
+                    const gapDur = t - gapStart;
+                    if (gapDur >= 0.07) gaps.push({ mid: (gapStart + t) * 0.5, dur: gapDur });
+                    inGap = false;
+                }
+            }
+
+            const weights = texts.map(t => estimateMalayalamSpeechWeight(t));
+            const sumW = weights.reduce((a, b) => a + b, 0);
+            const usedGapIdx = new Set();
+            const cutPoints = [0];
+            let accW = 0;
+
+            for (let i = 1; i < texts.length; i++) {
+                accW += weights[i - 1];
+                const targetT = (accW / sumW) * dur;
+                const minAllowed = cutPoints[i - 1] + 0.35;
+                const maxAllowed = dur - 0.35 * (texts.length - i);
+
+                let bestIdx = -1;
+                let bestScore = Infinity;
+                gaps.forEach((gp, gIdx) => {
+                    if (usedGapIdx.has(gIdx) || gp.mid < minAllowed || gp.mid > maxAllowed) return;
+                    const dist = Math.abs(gp.mid - targetT);
+                    if (dist > 1.35) return;
+                    const score = dist - Math.min(0.65, gp.dur * 1.2);
+                    if (score < bestScore) { bestScore = score; bestIdx = gIdx; }
+                });
+
+                if (bestIdx >= 0) {
+                    usedGapIdx.add(bestIdx);
+                    cutPoints.push(gaps[bestIdx].mid);
+                } else {
+                    const valleySample = findBestLocalEnergyValley(
+                        data, sr, Math.floor(targetT * sr), 0.75,
+                        Math.floor(minAllowed * sr), Math.floor(maxAllowed * sr)
+                    );
+                    cutPoints.push(valleySample / sr);
+                }
+            }
+            cutPoints.push(dur);
+
+            const phrases = [];
+            for (let i = 0; i < texts.length; i++) {
+                let sSample = Math.floor(cutPoints[i] * sr);
+                let eSample = Math.min(data.length, Math.floor(cutPoints[i + 1] * sr));
+                while (sSample < eSample - Math.floor(sr * 0.22) && Math.abs(data[sSample]) < threshold * 0.65) sSample++;
+                while (eSample > sSample + Math.floor(sr * 0.22) && Math.abs(data[eSample - 1]) < threshold * 0.65) eSample--;
+                sSample = Math.max(0, sSample - Math.floor(sr * 0.02));
+                eSample = Math.min(data.length, eSample + Math.floor(sr * 0.03));
+                phrases.push({
+                    startSample: sSample,
+                    endSample: Math.max(sSample + Math.floor(sr * 0.22), eSample)
+                });
+            }
+            return phrases;
+        }
+
+        function extractPhraseClips(ctxTarget, rawBuf, phrases) {
+            const sr = rawBuf.sampleRate;
+            const srcData = rawBuf.getChannelData(0);
+            const fadeSamples = Math.min(Math.floor(sr * 0.012), 300);
+
+            return phrases.map(({ startSample, endSample }) => {
+                const pLen = Math.max(1, endSample - startSample);
+                const clipBuf = ctxTarget.createBuffer(1, pLen, sr);
+                const out = clipBuf.getChannelData(0);
+                for (let j = 0; j < pLen; j++) {
+                    let s = srcData[startSample + j] || 0;
+                    if (j < fadeSamples) s *= j / fadeSamples;
+                    else if (j > pLen - fadeSamples) s *= Math.max(0, (pLen - j) / fadeSamples);
+                    out[j] = s;
+                }
+                return { buffer: clipBuf, duration: pLen / sr };
+            });
+        }
+
+        async function fetchTtsClips(apiKey, texts, directive) {
+            const fullPrompt = `${directive}\n\n${texts.map(t => `${t} [PAUSE]`).join(' ')}`;
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${encodeURIComponent(apiKey)}`;
+            const payload = {
+                contents: [{ parts: [{ text: fullPrompt }] }],
+                generationConfig: {
+                    responseModalities: ['AUDIO'],
+                    speechConfig: {
+                        voiceConfig: {
+                            prebuiltVoiceConfig: { voiceName: FIXED_STUDIO_VOICE }
+                        }
+                    }
+                }
+            };
+
+            let res = null;
+            for (let attempt = 0; attempt < 3; attempt++) {
+                res = await fetch(url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                if (res.ok || (res.status !== 429 && res.status < 500)) break;
+                await new Promise(r => setTimeout(r, 1200 * Math.pow(2, attempt)));
+            }
+
+            if (!res.ok) {
+                const errTxt = await res.text();
+                throw new Error(`Gemini TTS HTTP ${res.status}: ${errTxt.slice(0, 200)}`);
+            }
+
+            const json = await res.json();
+            const part = json?.candidates?.[0]?.content?.parts?.find(p => p.inlineData?.data);
+            if (!part) throw new Error('No audio inlineData returned from Gemini TTS.');
+
+            if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            const mime = (part.inlineData.mimeType || '').toLowerCase();
+            let decodedBuf;
+            if (mime.includes('l16') || mime.includes('pcm') || !mime) {
+                const rateMatch = mime.match(/rate=(\d+)/);
+                const sr = rateMatch ? parseInt(rateMatch[1], 10) : 24000;
+                decodedBuf = pcm16ToAudioBuffer(audioCtx, part.inlineData.data, sr);
+            } else {
+                const bin = atob(part.inlineData.data);
+                const bytes = new Uint8Array(bin.length);
+                for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+                decodedBuf = await audioCtx.decodeAudioData(bytes.buffer);
+            }
+
+            const trimmed = trimAudioSilence(audioCtx, decodedBuf);
+            const phrases = segmentIntoPhrases(trimmed, texts);
+            return extractPhraseClips(audioCtx, trimmed, phrases);
+        }
+
+        async function generateVoiceover() {
+            const items = parseQuizData();
+            if (!items) return false;
+
+            const apiKey = document.getElementById('gemini-api-key').value.trim();
+            const errEl = document.getElementById('vo-error');
+            errEl.classList.add('hidden');
+            errEl.textContent = '';
+
+            if (!apiKey) {
+                errEl.textContent = 'Enter a Gemini API key to generate voiceover, or leave blank for SFX-only video.';
+                errEl.classList.remove('hidden');
+                return false;
+            }
+            try { localStorage.setItem(GEMINI_KEY_STORAGE, apiKey); } catch (_) {}
+
+            const btn = document.getElementById('btn-gen-vo');
+            const origText = btn.textContent;
+            btn.disabled = true;
+
+            const qTexts = items.map(it => String(it.q || '').trim());
+            const aTexts = items.map(it => String((it.options && it.options[it.correct]) || '').trim());
+
+            const qDirective = 'Speak in ONE continuous, crisp, authoritative Kerala Malayalam & English quiz-host voice—clear articulation on every question, cutting cleanly at the end with zero goodbye. Leave a clear ~0.5s pause at every [PAUSE] marker below and start immediately with zero preamble:';
+            const aDirective = 'Speak each quiz answer clearly and confidently in Kerala Malayalam & English, cutting cleanly after each answer with zero extra words. Leave a clear ~0.5s pause at every [PAUSE] marker below and start immediately:';
+
+            let fakePct = 10;
+            btn.textContent = `Generating Questions VO… ${fakePct}%`;
+            const ticker = setInterval(() => {
+                fakePct = Math.min(86, fakePct + 5);
+                btn.textContent = fakePct < 50 ? `Generating Questions VO… ${fakePct}%` : `Generating Answers VO… ${fakePct}%`;
+            }, 450);
+
+            try {
+                // Separate Q & A calls guarantee answer audio can never bleed into question clips
+                const qClips = await fetchTtsClips(apiKey, qTexts, qDirective);
+                fakePct = Math.max(fakePct, 52);
+                btn.textContent = `Generating Answers VO… ${fakePct}%`;
+                const aClips = await fetchTtsClips(apiKey, aTexts, aDirective);
+
+                clearInterval(ticker);
+                btn.textContent = 'Aligning Timeline… 95%';
+
+                const combined = [];
+                for (let i = 0; i < items.length; i++) {
+                    combined.push(qClips[i]);
+                    combined.push(aClips[i]);
+                }
+                voiceClips = combined;
+                voiceClipsDataHash = JSON.stringify(items);
+
+                const totalVoSec = voiceClips.reduce((acc, c) => acc + c.duration, 0);
+                const statusEl = document.getElementById('vo-status');
+                statusEl.textContent = `VO Ready (${totalVoSec.toFixed(1)}s • ${voiceClips.length} clips)`;
+                statusEl.className = 'text-[11px] font-bold text-emerald-600';
+                document.getElementById('btn-clear-vo').classList.remove('hidden');
+
+                btn.textContent = 'VO Synced ✓';
+                setTimeout(() => { btn.textContent = origText; btn.disabled = false; }, 900);
+                return true;
+            } catch (err) {
+                clearInterval(ticker);
+                btn.textContent = origText;
+                btn.disabled = false;
+                errEl.textContent = err.message || String(err);
+                errEl.classList.remove('hidden');
+                return false;
+            }
+        }
+
+        function parseQuizData() {
             const raw = document.getElementById('data-editor').value;
             const errEl = document.getElementById('syntax-error');
             try {
                 const evalData = raw.replace('const quizData =', '').trim().replace(/;$/, '');
-                quizData = eval(evalData);
+                const parsed = eval(evalData);
+                if (!Array.isArray(parsed) || parsed.length === 0) throw new Error('Empty quizData');
+                quizData = parsed;
                 errEl.classList.add('hidden');
+                return quizData;
             } catch (e) {
                 errEl.classList.remove('hidden');
-                return;
+                return null;
+            }
+        }
+
+        // ---------- PREVIEW MODAL PLAYER ----------
+        let previewState = { active: false, playing: false, rafId: null, timeline: null, clips: null, elapsedMs: 0, lastTs: 0, nextAudioIdx: 0, segIdx: 0, activeVoiceNodes: [] };
+
+        function stopPreviewAudio() {
+            previewState.activeVoiceNodes.forEach(src => { try { src.stop(); src.disconnect(); } catch (_) {} });
+            previewState.activeVoiceNodes = [];
+        }
+
+        function closePreviewModal() {
+            previewState.active = false;
+            previewState.playing = false;
+            if (previewState.rafId) { cancelAnimationFrame(previewState.rafId); previewState.rafId = null; }
+            stopPreviewAudio();
+            const modal = document.getElementById('preview-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            setRenderTarget(document.getElementById('offscreenCanvas'));
+        }
+
+        function firePreviewAudioEvent(ev) {
+            if (!audioCtx) return;
+            const dests = [audioCtx.destination];
+            const now = audioCtx.currentTime;
+            if (ev.type === 'click') scheduleKeyClick(audioCtx, dests, { thockBuf, tickClickBuf, clackBuf }, now);
+            else if (ev.type === 'optionsPop') scheduleOptionsPop(audioCtx, dests, now);
+            else if (ev.type === 'tick') scheduleTick(audioCtx, dests, { tickBuffer }, now);
+            else if (ev.type === 'rightAnswer') scheduleRightAnswer(audioCtx, dests, now);
+            else if (ev.type === 'voice' && previewState.clips && previewState.clips[ev.clipIndex]) {
+                const src = audioCtx.createBufferSource();
+                src.buffer = previewState.clips[ev.clipIndex].buffer;
+                src.connect(audioCtx.destination);
+                src.start(now);
+                previewState.activeVoiceNodes.push(src);
+            }
+        }
+
+        function previewTick(ts) {
+            if (!previewState.active || !previewState.playing) return;
+            const dtMs = previewState.lastTs ? Math.min(100, ts - previewState.lastTs) : 16.67;
+            previewState.lastTs = ts;
+            previewState.elapsedMs += dtMs;
+
+            const tl = previewState.timeline;
+            const totalMs = tl.totalDuration * 1000;
+            while (previewState.nextAudioIdx < tl.audioEvents.length && tl.audioEvents[previewState.nextAudioIdx].time * 1000 <= previewState.elapsedMs) {
+                firePreviewAudioEvent(tl.audioEvents[previewState.nextAudioIdx]);
+                previewState.nextAudioIdx++;
+            }
+            while (previewState.segIdx < tl.segments.length - 1 && previewState.elapsedMs >= tl.segments[previewState.segIdx].endMs) {
+                previewState.segIdx++;
             }
 
+            const seg = tl.segments[previewState.segIdx];
+            draw(seg.q, seg.opts, seg.ansIdx, seg.timer, seg.num, {
+                now: previewState.elapsedMs,
+                dt: dtMs / 1000,
+                stepStart: seg.stepStartMs,
+                optsShownAt: seg.optsShownAtMs
+            });
+
+            const curSec = Math.min(tl.totalDuration, previewState.elapsedMs / 1000);
+            document.getElementById('preview-time-label').textContent = `${curSec.toFixed(1)}s / ${tl.totalDuration.toFixed(1)}s`;
+            const scrubber = document.getElementById('preview-scrubber');
+            if (scrubber && totalMs > 0) {
+                scrubber.value = Math.round(Math.min(1000, Math.max(0, (previewState.elapsedMs / totalMs) * 1000)));
+            }
+
+            if (previewState.elapsedMs >= totalMs) {
+                previewState.playing = false;
+                document.getElementById('btn-preview-play').textContent = 'Play';
+                return;
+            }
+            previewState.rafId = requestAnimationFrame(previewTick);
+        }
+
+        function seekPreview(targetMs) {
+            if (!previewState.active || !previewState.timeline) return;
+            const tl = previewState.timeline;
+            const totalMs = tl.totalDuration * 1000;
+            const clampedMs = Math.max(0, Math.min(totalMs, targetMs));
+
+            stopPreviewAudio();
+            previewState.elapsedMs = clampedMs;
+            previewState.lastTs = 0;
+
+            let sIdx = 0;
+            for (let i = 0; i < tl.segments.length; i++) {
+                if (clampedMs >= tl.segments[i].startMs) sIdx = i;
+                else break;
+            }
+            previewState.segIdx = sIdx;
+
+            let aIdx = 0;
+            while (aIdx < tl.audioEvents.length && tl.audioEvents[aIdx].time * 1000 < clampedMs) aIdx++;
+            previewState.nextAudioIdx = aIdx;
+
+            const seg = tl.segments[sIdx];
+            barShown = seg.num / quizData.length;
+            draw(seg.q, seg.opts, seg.ansIdx, seg.timer, seg.num, {
+                now: clampedMs,
+                dt: 1 / 30,
+                stepStart: seg.stepStartMs,
+                optsShownAt: seg.optsShownAtMs
+            });
+
+            const curSec = Math.min(tl.totalDuration, clampedMs / 1000);
+            document.getElementById('preview-time-label').textContent = `${curSec.toFixed(1)}s / ${tl.totalDuration.toFixed(1)}s`;
+            const scrubber = document.getElementById('preview-scrubber');
+            if (scrubber && totalMs > 0) {
+                scrubber.value = Math.round((clampedMs / totalMs) * 1000);
+            }
+
+            // If playing and scrubbing into an active voice clip, resume that clip from the seek offset
+            if (previewState.playing && audioCtx && previewState.clips) {
+                for (let i = aIdx - 1; i >= 0; i--) {
+                    const ev = tl.audioEvents[i];
+                    if (ev.type === 'voice' && previewState.clips[ev.clipIndex]) {
+                        const clip = previewState.clips[ev.clipIndex];
+                        const offsetSec = clampedMs / 1000 - ev.time;
+                        if (offsetSec >= 0 && offsetSec < clip.duration - 0.05) {
+                            const src = audioCtx.createBufferSource();
+                            src.buffer = clip.buffer;
+                            src.connect(audioCtx.destination);
+                            src.start(audioCtx.currentTime, offsetSec);
+                            previewState.activeVoiceNodes.push(src);
+                        }
+                        break;
+                    }
+                }
+            }
+        }
+
+        function onPreviewScrub(val) {
+            if (!previewState.active || !previewState.timeline) return;
+            const totalMs = previewState.timeline.totalDuration * 1000;
+            seekPreview((Number(val) / 1000) * totalMs);
+        }
+
+        function skipPreview(deltaSec) {
+            if (!previewState.active || !previewState.timeline) return;
+            seekPreview(previewState.elapsedMs + deltaSec * 1000);
+        }
+
+        function togglePreviewPlay() {
+            if (!previewState.active || !previewState.timeline) return;
+            if (previewState.elapsedMs >= previewState.timeline.totalDuration * 1000) {
+                restartPreview();
+                return;
+            }
+            previewState.playing = !previewState.playing;
+            document.getElementById('btn-preview-play').textContent = previewState.playing ? 'Pause' : 'Play';
+            if (previewState.playing) {
+                if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+                previewState.lastTs = 0;
+                previewState.rafId = requestAnimationFrame(previewTick);
+            } else {
+                if (previewState.rafId) { cancelAnimationFrame(previewState.rafId); previewState.rafId = null; }
+                stopPreviewAudio();
+            }
+        }
+
+        function restartPreview() {
+            if (!previewState.active || !previewState.timeline) return;
+            if (previewState.rafId) { cancelAnimationFrame(previewState.rafId); previewState.rafId = null; }
+            stopPreviewAudio();
+            previewState.elapsedMs = 0;
+            previewState.lastTs = 0;
+            previewState.nextAudioIdx = 0;
+            previewState.segIdx = 0;
+            barShown = 0;
+            previewState.playing = true;
+            document.getElementById('btn-preview-play').textContent = 'Pause';
+            const scrubber = document.getElementById('preview-scrubber');
+            if (scrubber) scrubber.value = 0;
+            previewState.rafId = requestAnimationFrame(previewTick);
+        }
+
+        async function openPreviewModal() {
+            if (!parseQuizData()) return;
+            const voRes = await ensureVoiceoverIfKeyProvided();
+            if (voRes === false) return;
+
+            muteExportSpeakers = false;
+            await initAudioEngine();
+
+            const pCanvas = document.getElementById('previewCanvas');
+            const pWrap = document.getElementById('preview-canvas-wrap');
+            const format = document.getElementById('video-format').value;
+            if (format === 'video') {
+                pCanvas.width = 1920; pCanvas.height = 1080;
+                pWrap.style.aspectRatio = '16/9'; pWrap.style.width = '460px'; pWrap.style.maxWidth = '85vw';
+            } else {
+                pCanvas.width = 1080; pCanvas.height = 1920;
+                pWrap.style.aspectRatio = '9/16'; pWrap.style.width = '260px'; pWrap.style.maxWidth = '85vw';
+            }
+
+            setRenderTarget(pCanvas);
+            await preloadFonts();
+            prefs.format = format;
+            currentTheme = buildTheme(prefs);
+            buildBgCache(canvas.width, canvas.height, currentTheme);
+
+            previewState.clips = voRes;
+            previewState.timeline = buildQuizTimeline(quizData, voRes);
+            previewState.active = true;
+
+            const modal = document.getElementById('preview-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            restartPreview();
+        }
+
+        async function prepareRenderStage(silent = true) {
+            setRenderTarget(document.getElementById('offscreenCanvas'));
             document.getElementById('ui-setup').classList.add('hidden');
             document.getElementById('ui-render').classList.remove('hidden');
+            document.getElementById('direct-download-link').classList.add('hidden');
+            document.getElementById('btn-back-setup').classList.add('hidden');
+            document.getElementById('btn-cancel-export').classList.remove('hidden');
 
             const previewWrapper = document.getElementById('ui-render').querySelector('.preview-wrapper');
-            previewWrapper.style.display = 'block';
+            previewWrapper.style.display = silent ? 'none' : 'block';
 
             const format = document.getElementById('video-format').value;
             if (format === 'video') {
                 canvas.width = 1920;
                 canvas.height = 1080;
-                previewWrapper.style.aspectRatio = '16/9';
-                previewWrapper.style.width = '500px';
-                previewWrapper.style.maxWidth = '90vw';
             } else {
                 canvas.width = 1080;
                 canvas.height = 1920;
-                previewWrapper.style.aspectRatio = '9/16';
-                previewWrapper.style.width = '300px';
-                previewWrapper.style.maxWidth = '90vw';
             }
 
             await preloadFonts();
-            prefs.format = document.getElementById('video-format').value;
+            prefs.format = format;
             pushRecent(); savePrefs();
             currentTheme = buildTheme(prefs);
             buildBgCache(canvas.width, canvas.height, currentTheme);
             lastArgs = null; barShown = 0; lastDrawAt = performance.now(); optsShownAt = 0;
+        }
 
+        function setExportProgress(pct, msg) {
+            const clamped = Math.max(0, Math.min(100, Math.round(pct)));
+            const wrap = document.getElementById('export-progress-wrap');
+            const bar = document.getElementById('export-progress-bar');
+            const pctEl = document.getElementById('export-progress-pct');
+            if (wrap) wrap.classList.remove('hidden');
+            if (bar) bar.style.width = `${clamped}%`;
+            if (pctEl) pctEl.textContent = `${clamped}%`;
+            if (msg) statusMsg(msg);
+        }
+
+        function cancelActiveExport() {
+            cancelled = true;
+            if (mediaRecorder && mediaRecorder.state === 'recording') {
+                try { mediaRecorder.stop(); } catch (_) {}
+            }
+        }
+
+        function backToSetup() {
+            stopTicker();
+            if (wakeLock) { try { wakeLock.release(); } catch (_) {} wakeLock = null; }
+            document.getElementById('ui-render').classList.add('hidden');
+            document.getElementById('ui-setup').classList.remove('hidden');
+            document.getElementById('export-progress-wrap').classList.add('hidden');
+            document.getElementById('export-progress-bar').style.width = '0%';
+        }
+
+        function triggerBlobDownload(blob, filename) {
+            const url = URL.createObjectURL(blob);
+            const directLink = document.getElementById('direct-download-link');
+            if (directLink) {
+                directLink.href = url;
+                directLink.download = filename;
+                directLink.classList.remove('hidden');
+            }
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = filename;
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+        }
+
+        function buildQuizTimeline(items, clips = null) {
+            const segments = [];
+            const audioEvents = [];
+            let tMs = 0;
+
+            const pushSeg = (durMs, q, opts, ansIdx, timer, num, stepStartMs, optsShownAtMs) => {
+                segments.push({
+                    startMs: tMs,
+                    endMs: tMs + durMs,
+                    q, opts, ansIdx, timer, num, stepStartMs, optsShownAtMs
+                });
+                tMs += durMs;
+            };
+
+            for (let i = 0; i < items.length; i++) {
+                const item = items[i];
+                const num = i + 1;
+                const qClip = clips ? clips[i * 2] : null;
+                const aClip = clips ? clips[i * 2 + 1] : null;
+
+                // 1. Typing Question (50ms per character + hold matched to Question VO duration)
+                const typingMs = (item.q.length + 1) * 50;
+                const qHoldMs = qClip ? Math.max(1500, Math.ceil(qClip.duration * 1000 + 250) - typingMs) : 1500;
+                if (qClip) audioEvents.push({ time: tMs / 1000, type: 'voice', clipIndex: i * 2 });
+
+                for (let c = 0; c <= item.q.length; c++) {
+                    if (c > 0) audioEvents.push({ time: tMs / 1000, type: 'click' });
+                    const dur = (c === item.q.length) ? (50 + qHoldMs) : 50;
+                    pushSeg(dur, item.q.substring(0, c), [], -1, null, num, tMs, 0);
+                }
+
+                // 2. Show Options (1000ms)
+                const optsShownAtMs = tMs;
+                audioEvents.push({ time: tMs / 1000, type: 'optionsPop' });
+                pushSeg(1000, item.q, item.options, -1, null, num, tMs, optsShownAtMs);
+
+                // 3. Countdown Loop (3 x 1000ms)
+                for (let count = 3; count > 0; count--) {
+                    audioEvents.push({ time: tMs / 1000, type: 'tick' });
+                    pushSeg(1000, item.q, item.options, -1, count, num, tMs, optsShownAtMs);
+                }
+
+                // 4. Highlight Answer (matched to Answer VO duration)
+                const ansDurMs = aClip ? Math.max(2500, Math.ceil(aClip.duration * 1000 + 400)) : 2500;
+                audioEvents.push({ time: tMs / 1000, type: 'rightAnswer' });
+                if (aClip) audioEvents.push({ time: (tMs + 120) / 1000, type: 'voice', clipIndex: i * 2 + 1 });
+                pushSeg(ansDurMs, item.q, item.options, item.correct, null, num, tMs, optsShownAtMs);
+            }
+
+            return { segments, audioEvents, totalDuration: tMs / 1000 };
+        }
+
+        async function renderOfflineAudioMix(audioEvents, totalDuration, sampleRate = 48000, clips = null) {
+            const length = Math.max(1, Math.ceil(totalDuration * sampleRate));
+            const offCtx = new OfflineAudioContext(2, length, sampleRate);
+            const bufs = createAudioBuffers(offCtx);
+            const dests = [offCtx.destination];
+
+            for (const ev of audioEvents) {
+                if (ev.type === 'click') scheduleKeyClick(offCtx, dests, bufs, ev.time);
+                else if (ev.type === 'optionsPop') scheduleOptionsPop(offCtx, dests, ev.time);
+                else if (ev.type === 'tick') scheduleTick(offCtx, dests, bufs, ev.time);
+                else if (ev.type === 'rightAnswer') scheduleRightAnswer(offCtx, dests, ev.time);
+                else if (ev.type === 'voice' && clips && clips[ev.clipIndex]) {
+                    const src = offCtx.createBufferSource();
+                    src.buffer = clips[ev.clipIndex].buffer;
+                    src.connect(offCtx.destination);
+                    src.start(ev.time);
+                }
+            }
+            return await offCtx.startRendering();
+        }
+
+        async function ensureVoiceoverIfKeyProvided() {
+            const apiKey = document.getElementById('gemini-api-key').value.trim();
+            if (!apiKey) return null;
+            const currentHash = JSON.stringify(quizData);
+            if (voiceClips && voiceClipsDataHash === currentHash) return voiceClips;
+            const ok = await generateVoiceover();
+            return ok ? voiceClips : false;
+        }
+
+        async function startMp4Export() {
+            if (!parseQuizData()) return;
+            const voRes = await ensureVoiceoverIfKeyProvided();
+            if (voRes === false) return;
+            const activeClips = voRes;
+
+            await prepareRenderStage();
+            document.getElementById('rec-badge-text').textContent = 'EXPORTING MP4';
+            document.getElementById('status-sub').textContent = 'Encoding H.264 + AAC MP4 frame by frame.';
+            setExportProgress(2, 'Checking Codecs… 2%');
+
+            const width = canvas.width;
+            const height = canvas.height;
+            const bitrate = 6_000_000;
+            const fps = 30;
+            cancelled = false;
+
+            let vEnc = null;
+            let aEnc = null;
+            let encoderError = null;
+            let fellBackToRecorder = false;
+
+            try {
+                let webCodecsReady = false;
+                let chosenVideoCodec = 'avc1.4d002a';
+                if ('VideoEncoder' in window && 'AudioEncoder' in window && window.Mp4Muxer) {
+                    const profiles = ['avc1.4d002a', 'avc1.640028', 'avc1.42001f'];
+                    let vOk = false;
+                    for (const p of profiles) {
+                        try {
+                            const sup = await VideoEncoder.isConfigSupported({ codec: p, width, height, bitrate, framerate: fps });
+                            if (sup && sup.supported) { chosenVideoCodec = p; vOk = true; break; }
+                        } catch (_) {}
+                    }
+                    let aOk = false;
+                    try {
+                        const aSup = await AudioEncoder.isConfigSupported({ codec: 'mp4a.40.2', numberOfChannels: 2, sampleRate: 48000, bitrate: 128_000 });
+                        aOk = Boolean(aSup && aSup.supported);
+                    } catch (_) {}
+                    webCodecsReady = vOk && aOk;
+                }
+
+                if (!webCodecsReady) {
+                    fellBackToRecorder = true;
+                    await startEngine({ preferMp4: true, stagePrepared: true });
+                    return;
+                }
+
+                const muxer = new window.Mp4Muxer.Muxer({
+                    target: new window.Mp4Muxer.ArrayBufferTarget(),
+                    video: { codec: 'avc', width, height },
+                    audio: { codec: 'aac', numberOfChannels: 2, sampleRate: 48000 },
+                    fastStart: 'in-memory',
+                    firstTimestampBehavior: 'offset'
+                });
+
+                vEnc = new VideoEncoder({
+                    output: (chunk, meta) => muxer.addVideoChunk(chunk, meta),
+                    error: e => { encoderError = e; }
+                });
+                vEnc.configure({ codec: chosenVideoCodec, width, height, bitrate, framerate: fps, latencyMode: 'realtime' });
+
+                aEnc = new AudioEncoder({
+                    output: (chunk, meta) => muxer.addAudioChunk(chunk, meta),
+                    error: e => { encoderError = e; }
+                });
+                aEnc.configure({ codec: 'mp4a.40.2', numberOfChannels: 2, sampleRate: 48000, bitrate: 128_000 });
+
+                const { segments, audioEvents, totalDuration } = buildQuizTimeline(quizData, activeClips);
+
+                setExportProgress(10, 'Mixing Audio… 10%');
+                const mixedBuf = await renderOfflineAudioMix(audioEvents, totalDuration, 48000, activeClips);
+                const ch0 = mixedBuf.getChannelData(0);
+                const ch1 = mixedBuf.getChannelData(1);
+                const chunkFrames = 1024;
+                for (let pos = 0; pos < mixedBuf.length; pos += chunkFrames) {
+                    if (cancelled) throw new Error('CANCELLED');
+                    while (aEnc.encodeQueueSize > 8) {
+                        if (encoderError) throw encoderError;
+                        await new Promise(r => setTimeout(r, 10));
+                    }
+                    const n = Math.min(chunkFrames, mixedBuf.length - pos);
+                    const planar = new Float32Array(n * 2);
+                    planar.set(ch0.subarray(pos, pos + n), 0);
+                    planar.set(ch1.subarray(pos, pos + n), n);
+                    const audioData = new AudioData({
+                        format: 'f32-planar',
+                        sampleRate: 48000,
+                        numberOfFrames: n,
+                        numberOfChannels: 2,
+                        timestamp: Math.round((pos / 48000) * 1_000_000),
+                        data: planar
+                    });
+                    aEnc.encode(audioData);
+                    audioData.close();
+                }
+
+                const totalFrames = Math.ceil(totalDuration * fps);
+                let segIdx = 0;
+                barShown = 0;
+                for (let i = 0; i < totalFrames; i++) {
+                    if (cancelled) throw new Error('CANCELLED');
+                    if (encoderError) throw encoderError;
+
+                    while (vEnc.encodeQueueSize > 3) {
+                        if (encoderError) throw encoderError;
+                        await new Promise(r => setTimeout(r, 15));
+                    }
+
+                    const outT = i / fps;
+                    const simMs = outT * 1000;
+                    while (segIdx < segments.length - 1 && simMs >= segments[segIdx].endMs) segIdx++;
+                    const seg = segments[segIdx];
+
+                    draw(seg.q, seg.opts, seg.ansIdx, seg.timer, seg.num, {
+                        now: simMs,
+                        dt: 1 / fps,
+                        stepStart: seg.stepStartMs,
+                        optsShownAt: seg.optsShownAtMs
+                    });
+
+                    const frame = new VideoFrame(canvas, {
+                        timestamp: Math.round(outT * 1_000_000),
+                        duration: Math.round((1 / fps) * 1_000_000)
+                    });
+                    vEnc.encode(frame, { keyFrame: i % 30 === 0 });
+                    frame.close();
+
+                    if (i % 5 === 0) {
+                        const pct = 15 + Math.round((i / totalFrames) * 83);
+                        setExportProgress(pct, `Encoding MP4… ${pct}%`);
+                        await new Promise(r => setTimeout(r, 0));
+                    }
+                }
+
+                await vEnc.flush();
+                await aEnc.flush();
+                muxer.finalize();
+
+                if (!cancelled) {
+                    setExportProgress(100, 'MP4 Ready — Download Complete!');
+                    const blob = new Blob([muxer.target.buffer], { type: 'video/mp4' });
+                    triggerBlobDownload(blob, `Quiz_HD_${Date.now()}.mp4`);
+                    playExportDoneSfx();
+                }
+            } catch (err) {
+                if (err.message === 'CANCELLED') {
+                    statusMsg('MP4 export cancelled.');
+                } else if (!fellBackToRecorder) {
+                    statusMsg(`Switching to MediaRecorder (${err.message})…`);
+                    fellBackToRecorder = true;
+                    await startEngine({ preferMp4: true, stagePrepared: true });
+                    return;
+                }
+            } finally {
+                try { if (vEnc && vEnc.state !== 'closed') vEnc.close(); } catch (_) {}
+                try { if (aEnc && aEnc.state !== 'closed') aEnc.close(); } catch (_) {}
+                if (!fellBackToRecorder) {
+                    document.getElementById('btn-cancel-export').classList.add('hidden');
+                    document.getElementById('btn-back-setup').classList.remove('hidden');
+                }
+            }
+        }
+
+        async function startEngine(opts = {}) {
+            let activeClips = voiceClips;
+            if (!opts.stagePrepared) {
+                if (!parseQuizData()) return;
+                const voRes = await ensureVoiceoverIfKeyProvided();
+                if (voRes === false) return;
+                activeClips = voRes;
+                await prepareRenderStage(true);
+            }
+            document.getElementById('rec-badge-text').textContent = 'GENERATING';
+            document.getElementById('status-sub').textContent = 'Exporting silently in the background. You will hear a chime when finished.';
+            setExportProgress(2, 'Recording Video… 2%');
+
+            muteExportSpeakers = true;
             await lockScreen();
             await initAudioEngine();
 
@@ -540,13 +1655,13 @@
             const tracks = [...videoStream.getVideoTracks(), ...streamDest.stream.getAudioTracks()];
             const mergedStream = new MediaStream(tracks);
 
-            // Force WebM container output
-            let options = { mimeType: 'video/webm;codecs=vp9', videoBitsPerSecond: 8000000 };
-            if (!MediaRecorder.isTypeSupported(options.mimeType)) {
-                options = { mimeType: 'video/webm', videoBitsPerSecond: 8000000 };
-            }
+            const candidates = opts.preferMp4
+                ? ['video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp9', 'video/webm']
+                : ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp9', 'video/webm'];
+            const chosenMime = candidates.find(m => MediaRecorder.isTypeSupported(m)) || '';
+            const recOptions = chosenMime ? { mimeType: chosenMime, videoBitsPerSecond: 8000000 } : { videoBitsPerSecond: 8000000 };
 
-            mediaRecorder = new MediaRecorder(mergedStream, options);
+            mediaRecorder = new MediaRecorder(mergedStream, recOptions);
             mediaRecorder.ondataavailable = e => { if (e.data.size > 0) recordedChunks.push(e.data); };
             mediaRecorder.onstop = finalizeExport;
 
@@ -555,15 +1670,26 @@
             mediaRecorder.start(100);
             startTicker();
             statusMsg('Encoding Frames...');
-            startQuizProcess();
+            startQuizProcess(activeClips);
         }
 
         function statusMsg(m) { document.getElementById('status-msg').innerText = m; }
 
-        async function startQuizProcess() {
-            for (let i = 0; i < quizData.length; i++) {
+        async function startQuizProcess(clips = null) {
+            const totalQ = quizData.length;
+            for (let i = 0; i < totalQ; i++) {
                 if (cancelled) return;
                 const item = quizData[i];
+                const qClip = clips ? clips[i * 2] : null;
+                const aClip = clips ? clips[i * 2 + 1] : null;
+                const typingMs = (item.q.length + 1) * 50;
+                const qHoldMs = qClip ? Math.max(1500, Math.ceil(qClip.duration * 1000 + 250) - typingMs) : 1500;
+                const ansDurMs = aClip ? Math.max(2500, Math.ceil(aClip.duration * 1000 + 400)) : 2500;
+                const basePct = (i / totalQ) * 95;
+                const spanPct = 95 / totalQ;
+
+                setExportProgress(Math.max(3, basePct + spanPct * 0.05), `Recording Question ${i + 1} / ${totalQ}…`);
+                if (qClip) triggerVoiceClip(qClip);
 
                 // 1. Typing Question (exact legacy 50ms timing)
                 for (let c = 0; c <= item.q.length; c++) {
@@ -573,10 +1699,11 @@
                     await wait(50);
                 }
                 if (cancelled) return;
-                await wait(1500);
+                await wait(qHoldMs);
 
                 // 2. Show Options
                 if (cancelled) return;
+                setExportProgress(basePct + spanPct * 0.45, `Recording Question ${i + 1} / ${totalQ}…`);
                 render(item.q, item.options, -1, null, i + 1);
                 triggerOptionsPop();
                 await wait(1000);
@@ -584,6 +1711,7 @@
                 // 3. Countdown Loop
                 for (let count = 3; count > 0; count--) {
                     if (cancelled) return;
+                    setExportProgress(basePct + spanPct * (0.55 + (3 - count) * 0.1), `Recording Question ${i + 1} / ${totalQ}…`);
                     triggerTick();
                     render(item.q, item.options, -1, count, i + 1);
                     await wait(1000);
@@ -591,11 +1719,16 @@
 
                 // 4. Highlight Answer
                 if (cancelled) return;
+                setExportProgress(basePct + spanPct * 0.88, `Recording Question ${i + 1} / ${totalQ}…`);
                 render(item.q, item.options, item.correct, null, i + 1);
                 triggerRightAnswer();
-                await wait(2500);
+                if (aClip) setTimeout(() => { if (!cancelled) triggerVoiceClip(aClip); }, 120);
+                await wait(ansDurMs);
             }
-            if (!cancelled) mediaRecorder.stop();
+            if (!cancelled) {
+                setExportProgress(98, 'Finalizing Video… 98%');
+                mediaRecorder.stop();
+            }
         }
 
         // ---------- THEMES ----------
@@ -824,12 +1957,12 @@
         function pseudo(n) { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
 
         // Falling "?" columns: evenly spaced across width, each column slightly different speed
-        function drawFallingMarks(W, H, isVideo, color, holes) {
+        function drawFallingMarks(W, H, isVideo, color, holes, nowSec) {
             const cols = isVideo ? 16 : 9;
             const gapX = W / cols;
             const gapY = H * 0.26;
             const size = Math.min(gapX * 0.6, 80);
-            const t = performance.now() / 1000;
+            const t = nowSec !== undefined ? nowSec : (performance.now() / 1000);
             ctx.save();
             // Clip out the areas that hold text so marks never pass behind the letters
             ctx.beginPath();
@@ -904,20 +2037,22 @@
             draw(q, opts, ansIdx, timer, num);
         }
 
-        function draw(q, opts, ansIdx, timer, num) {
+        function draw(q, opts, ansIdx, timer, num, timing) {
             ctx.save();
             ctx.setTransform(1, 0, 0, 1, 0, 0);
             ctx.globalAlpha = 1; ctx.shadowBlur = 0; ctx.shadowColor = 'rgba(0,0,0,0)';
-            try { drawFrame(q, opts, ansIdx, timer, num); } finally { ctx.restore(); }
+            try { drawFrame(q, opts, ansIdx, timer, num, timing); } finally { ctx.restore(); }
         }
 
-        function drawFrame(q, opts, ansIdx, timer, num) {
+        function drawFrame(q, opts, ansIdx, timer, num, timing) {
             const T = currentTheme;
             const isVideo = canvas.width > canvas.height;
             const W = canvas.width, H = canvas.height;
             const revealed = ansIdx >= 0;
-            const now = performance.now();
-            const dt = Math.min(0.1, Math.max(0, (now - lastDrawAt) / 1000));
+            const now = timing ? timing.now : performance.now();
+            const dt = timing ? timing.dt : Math.min(0.1, Math.max(0, (now - lastDrawAt) / 1000));
+            const sStart = timing ? timing.stepStart : stepStart;
+            const oShown = timing ? timing.optsShownAt : optsShownAt;
             lastDrawAt = now;
 
             // Background
@@ -932,7 +2067,7 @@
                 ctx.fillStyle = g;
                 ctx.fillRect(0, 0, W, H);
             }
-            if (T.marks) drawFallingMarks(W, H, isVideo, T.markColor, textHoles(q, num, W, H, isVideo));
+            if (T.marks) drawFallingMarks(W, H, isVideo, T.markColor, textHoles(q, num, W, H, isVideo), now / 1000);
 
             // Quiz progress bar (top edge) - glides to its target instead of jumping
             const target = num / quizData.length;
@@ -964,12 +2099,12 @@
             drawWrappedText(q, W / 2, isVideo ? 300 : 440, isVideo ? 1500 : 900, isVideo ? 96 : 104);
 
             // Options (fade/slide in one by one, smooth reveal of the answer)
-            const revealE = revealed ? easeOut((now - stepStart) / 350) : 0;
+            const revealE = revealed ? easeOut((now - sStart) / 350) : 0;
             opts.forEach((text, idx) => {
                 const { x, y, w, h } = optionRect(idx, isVideo);
                 const isActive = idx === ansIdx;
                 const r = h / 2;
-                const optIn = easeOut((now - optsShownAt - idx * 90) / 350);
+                const optIn = easeOut((now - oShown - idx * 90) / 350);
 
                 ctx.save();
                 ctx.globalAlpha = optIn * (revealed && !isActive ? 1 - 0.7 * revealE : 1);
@@ -1028,7 +2163,7 @@
                 const R = 80;
                 const cx = isVideo ? W - 160 : W / 2;
                 const cy = isVideo ? 105 : H - 150;
-                const frac = Math.max(0, (timer - Math.min(1, (now - stepStart) / 1000)) / 3);
+                const frac = Math.max(0, (timer - Math.min(1, (now - sStart) / 1000)) / 3);
                 ctx.lineWidth = 14; ctx.lineCap = "round";
                 ctx.strokeStyle = T.ringTrack;
                 ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.stroke();
@@ -1073,21 +2208,29 @@
         loadPrefs();
         initThemeUI();
         preloadFonts();
+        try {
+            const savedKey = localStorage.getItem(GEMINI_KEY_STORAGE);
+            if (savedKey) document.getElementById('gemini-api-key').value = savedKey;
+        } catch (_) {}
 
         function finalizeExport() {
             stopTicker();
-            const mime = mediaRecorder.mimeType;
+            muteExportSpeakers = false;
+            const mime = mediaRecorder.mimeType || 'video/webm';
             const blob = new Blob(recordedChunks, { type: mime });
-            const url = URL.createObjectURL(blob);
-            const ext = 'webm';
+            const ext = mime.includes('mp4') ? 'mp4' : 'webm';
 
-            const link = document.createElement('a');
-            link.href = url;
-            link.download = `Quiz_HD_${Date.now()}.${ext}`;
-            link.click();
+            triggerBlobDownload(blob, `Quiz_HD_${Date.now()}.${ext}`);
+            if (!cancelled) {
+                setExportProgress(100, 'Download complete. Video saved.');
+                playExportDoneSfx();
+            } else {
+                statusMsg('Generation cancelled. Partial video saved.');
+            }
 
-            statusMsg(cancelled ? 'Generation cancelled. Partial video saved.' : 'Download complete. Video saved.');
-            if (wakeLock) wakeLock.release();
+            document.getElementById('btn-cancel-export').classList.add('hidden');
+            document.getElementById('btn-back-setup').classList.remove('hidden');
+            if (wakeLock) { wakeLock.release(); wakeLock = null; }
         }
     </script>
 

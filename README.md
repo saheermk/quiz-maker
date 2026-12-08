@@ -29,9 +29,10 @@
 1. Open `index.html` in a Chromium-based browser (Chrome, Edge, Brave).
    > Firefox is not recommended — `MediaRecorder` MP4 support varies.
 2. The textarea is pre-filled with sample questions. Replace the content with your own quiz data (see format below).
-3. Click **Generate Video**.
-4. Keep the tab in the foreground while the video generates.
-5. When complete, the video downloads automatically.
+3. Click the **Settings** gear button to choose your **Theme**, **Falling ? background**, and **Video Format** (`9:16` or `16:9`).
+4. *(Optional)* Paste a **Gemini TTS API Key** and click **Generate Voiceover** if you want AI narration (`Orus` voice via `gemini-2.5-flash-preview-tts`). Leave blank for SFX-only video.
+5. Click **Preview** to watch and listen to the quiz in a popup (with **timeline scrubbing**, **-5s / +5s** skip, **Play/Pause**, **Replay**, and export buttons), or click **Download MP4** / **Generate WebM** directly.
+6. Exports run silently in the background and play a completion chime when the file downloads.
 
 ---
 
@@ -68,33 +69,43 @@ const quizData = [
 
 Each question goes through four phases automatically:
 
-| Phase              | Duration             | What happens                                                       |
-| ------------------ | -------------------- | ------------------------------------------------------------------ |
-| **Typing**         | ~50 ms per character | Question text types out character by character with keyboard sound |
-| **Options reveal** | 1 second             | All four answer boxes appear                                       |
-| **Countdown**      | 3 seconds            | A 3-2-1 timer ticks down with audio beeps                          |
-| **Answer reveal**  | 2.5 seconds          | Correct answer box highlights green                                |
+| Phase              | Duration                          | What happens                                                       |
+| ------------------ | --------------------------------- | ------------------------------------------------------------------ |
+| **Typing**         | ~50 ms per character + 1.5s hold  | Question text types out character by character with keyboard sound |
+| **Options reveal** | 1 second                          | All four answer boxes appear                                       |
+| **Countdown**      | 3 seconds                         | A 3-2-1 timer ticks down with audio beeps                          |
+| **Answer reveal**  | 2.5 seconds                       | Correct answer box highlights green                                |
 
-The total video duration depends on question count and question length.
+When **Gemini TTS Voiceover** is enabled, the post-typing hold and answer reveal durations automatically extend to match each spoken question and answer clip so voiceover never overlaps the countdown or next question.
+
+---
+
+### Optional Gemini TTS Voiceover
+
+1. Paste your Gemini API key into the **Gemini TTS API Key** field (saved locally in `localStorage`; leave blank for SFX-only video).
+2. Click **Generate Voiceover** (or click **Download MP4** / **Generate WebM** directly — it will auto-generate if a key is present).
+3. The app calls `gemini-2.5-flash-preview-tts` (`Orus` voice) in two separate requests—one for questions and one for answers—trims silence, segments phrases using Malayalam speech weighting and RMS energy valley snapping, and locks each clip to the quiz timeline so answers are never spoken before they appear.
+4. Click **Clear VO** at any time to revert to SFX-only mode.
 
 ---
 
 ### Output File
 
-- **Format:** MP4 (H.264/AVC) if the browser supports it, otherwise WebM (VP9)
-- **Resolution:** 1080 × 1920 pixels (vertical / portrait — optimised for Reels/Shorts)
+- **Format:** MP4 (H.264/AVC + AAC via WebCodecs & `mp4-muxer`), with automatic `MediaRecorder` fallback (MP4/WebM)
+- **Resolution:** 1080 × 1920 pixels (9:16) or 1920 × 1080 pixels (16:9)
 - **Frame rate:** 30 FPS
-- **Bitrate:** 8 Mbps video
-- **Audio:** Mixed stereo from the Web Audio API (keyboard clicks + countdown beeps)
-- **Filename:** `Quiz_HD_<timestamp>.mp4`
+- **Bitrate:** 6 Mbps (MP4 WebCodecs) / 8 Mbps (MediaRecorder)
+- **Audio:** Mixed stereo from the Web Audio API (`OfflineAudioContext` for MP4, live `AudioContext` for WebM)
+- **Filename:** `Quiz_HD_<timestamp>.mp4` (or `.webm` on fallback)
 
 ---
 
 ### Tips & Best Practices
 
-- **Keep the tab focused.** The browser releases the screen wake lock when the tab is hidden. The app re-acquires it when you return, but brief tab switches can cause dropped frames.
+- **Use Download MP4 for best reliability.** WebCodecs + `mp4-muxer` renders frames deterministically off the timeline with `OfflineAudioContext` audio mixing, preventing dropped frames or A/V drift.
+- **Keep the tab focused for WebM.** When using **Generate WebM** (or the `MediaRecorder` fallback), browsers throttle background tabs and release the screen wake lock when hidden.
 - **Use short questions.** Very long question strings will increase per-question duration because the typing phase scales with character count.
-- **Malayalam font.** The app loads _Noto Sans Malayalam_ from Google Fonts. Make sure you have an internet connection when opening the page, otherwise fallback fonts may render incorrectly.
+- **Fonts & Themes.** _Noto Sans Malayalam_ is bundled in `fonts/`. Choose from built-in themes, custom colours, or the falling `?` background toggle.
 - **Batch generation.** Paste all your questions in one run. Each generation is one continuous video, so it is more efficient than generating questions individually.
 
 ---
@@ -175,7 +186,24 @@ Pre-generated sine wave at 1100 Hz with a sharp exponential decay (~16 ms). Fire
 
 ---
 
-### Recording Pipeline
+### Recording & MP4 Export Pipeline
+
+**1. WebCodecs MP4 Export (`startMp4Export`) — Primary:**
+
+```
+buildQuizTimeline(quizData, voiceClips)
+        │
+        ├── renderOfflineAudioMix() → OfflineAudioContext (48 kHz) → AudioEncoder (AAC)
+        └── Frame loop (30 FPS)     → draw(..., timing) → VideoFrame → VideoEncoder (H.264)
+                                                                            │
+                                                                            ▼
+                                                                  Mp4Muxer.Muxer
+                                                                            │
+                                                                            ▼
+                                                      Blob (video/mp4) → Auto-download
+```
+
+**2. MediaRecorder Pipeline (`startEngine`) — WebM & Fallback:**
 
 ```
 canvas.captureStream(30)  →  VideoTrack  ─┐
@@ -194,17 +222,7 @@ streamDest.stream         →  AudioTrack  ─┘
                                   Blob → Object URL → <a>.click() → download
 ```
 
-**MIME type selection:**
-
-```js
-// Preferred: native MP4 (Chrome 130+)
-"video/mp4;codecs=avc1";
-
-// Fallback: WebM VP9 (all Chromium versions)
-"video/webm;codecs=vp9";
-```
-
-**Wake lock:** `navigator.wakeLock.request('screen')` is called at the start of generation and re-acquired on `visibilitychange` events to prevent the screen from sleeping mid-recording.
+**Wake lock:** `navigator.wakeLock.request('screen')` is called during `MediaRecorder` generation and re-acquired on `visibilitychange` events to prevent the screen from sleeping mid-recording.
 
 ---
 
