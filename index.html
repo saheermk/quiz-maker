@@ -310,10 +310,14 @@
                     </select>
                 </div>
                 <div>
-                    <label class="block text-[10px] font-bold text-slate-400 uppercase mb-1">Target Quality</label>
-                    <div class="flex items-center p-2.5 bg-slate-50 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 h-[42px]">
-                        1080p • 30 FPS • MP4 / WebM
-                    </div>
+                    <label for="video-quality" class="block text-[10px] font-bold text-slate-400 uppercase mb-1">Video Quality</label>
+                    <select id="video-quality"
+                        class="w-full p-2.5 bg-slate-50 rounded-xl border border-slate-200 text-sm font-semibold text-slate-700 outline-none focus:border-blue-500 transition-colors">
+                        <option value="720p">720p HD (Fast • 4 Mbps)</option>
+                        <option value="1080p" selected>1080p Full HD (6 Mbps)</option>
+                        <option value="1440p">2K QHD (12 Mbps)</option>
+                        <option value="2160p">4K UHD (20 Mbps)</option>
+                    </select>
                 </div>
             </div>
 
@@ -1407,6 +1411,29 @@
             restartPreview();
         }
 
+        const QUALITY_PRESETS = {
+            '720p':  { short: 720,  long: 1280, bitrate: 4_000_000,  label: '720p HD' },
+            '1080p': { short: 1080, long: 1920, bitrate: 6_000_000,  label: '1080p Full HD' },
+            '1440p': { short: 1440, long: 2560, bitrate: 12_000_000, label: '2K QHD' },
+            '2160p': { short: 2160, long: 3840, bitrate: 20_000_000, label: '4K UHD' }
+        };
+
+        function getExportDimensions() {
+            const format = document.getElementById('video-format').value;
+            const qKey = document.getElementById('video-quality').value;
+            const preset = QUALITY_PRESETS[qKey] || QUALITY_PRESETS['1080p'];
+            const isVideo = format === 'video';
+            return {
+                width: isVideo ? preset.long : preset.short,
+                height: isVideo ? preset.short : preset.long,
+                bitrate: preset.bitrate,
+                label: preset.label,
+                isVideo,
+                format,
+                quality: qKey
+            };
+        }
+
         async function prepareRenderStage() {
             setRenderTarget(document.getElementById('offscreenCanvas'));
             document.getElementById('ui-setup').classList.add('hidden');
@@ -1419,16 +1446,14 @@
             previewWrapper.classList.remove('export-done');
             previewWrapper.style.display = 'block';
 
-            const format = document.getElementById('video-format').value;
-            if (format === 'video') {
-                canvas.width = 1920;
-                canvas.height = 1080;
+            const { width, height, isVideo, format, quality } = getExportDimensions();
+            canvas.width = width;
+            canvas.height = height;
+            if (isVideo) {
                 previewWrapper.style.aspectRatio = '16/9';
                 previewWrapper.style.width = '100%';
                 previewWrapper.style.maxWidth = '340px';
             } else {
-                canvas.width = 1080;
-                canvas.height = 1920;
                 previewWrapper.style.aspectRatio = '9/16';
                 previewWrapper.style.width = '190px';
                 previewWrapper.style.maxWidth = '100%';
@@ -1436,6 +1461,7 @@
 
             await preloadFonts();
             prefs.format = format;
+            prefs.quality = quality;
             pushRecent(); savePrefs();
             currentTheme = buildTheme(prefs);
             buildBgCache(canvas.width, canvas.height, currentTheme);
@@ -1574,13 +1600,11 @@
             const activeClips = getActiveVoiceClips();
 
             await prepareRenderStage();
-            document.getElementById('rec-badge-text').textContent = 'EXPORTING MP4';
-            document.getElementById('status-sub').textContent = 'Encoding H.264 + AAC MP4 frame by frame.';
+            const { width, height, bitrate, label } = getExportDimensions();
+            document.getElementById('rec-badge-text').textContent = `EXPORTING ${label.toUpperCase()}`;
+            document.getElementById('status-sub').textContent = `Encoding ${width}×${height} H.264 + AAC MP4 frame by frame.`;
             setExportProgress(2, 'Checking Codecs… 2%');
 
-            const width = canvas.width;
-            const height = canvas.height;
-            const bitrate = 6_000_000;
             const fps = 30;
             cancelled = false;
 
@@ -1599,7 +1623,9 @@
                     }
                 }
                 if ('VideoEncoder' in window && 'AudioEncoder' in window && window.Mp4Muxer) {
-                    const profiles = ['avc1.4d002a', 'avc1.640028', 'avc1.42001f'];
+                    const profiles = (width * height > 2_200_000)
+                        ? ['avc1.640033', 'avc1.4d0033', 'avc1.640034', 'avc1.4d002a', 'avc1.640028']
+                        : ['avc1.4d002a', 'avc1.640028', 'avc1.42001f'];
                     let vOk = false;
                     for (const p of profiles) {
                         try {
@@ -1802,7 +1828,8 @@
                 ? ['video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp9', 'video/webm']
                 : ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp9', 'video/webm'];
             const chosenMime = candidates.find(m => MediaRecorder.isTypeSupported(m)) || '';
-            const recOptions = chosenMime ? { mimeType: chosenMime, videoBitsPerSecond: 8000000 } : { videoBitsPerSecond: 8000000 };
+            const { bitrate } = getExportDimensions();
+            const recOptions = chosenMime ? { mimeType: chosenMime, videoBitsPerSecond: bitrate } : { videoBitsPerSecond: bitrate };
 
             mediaRecorder = new MediaRecorder(mergedStream, recOptions);
             mediaRecorder.ondataavailable = e => { if (e.data.size > 0) recordedChunks.push(e.data); };
@@ -1942,7 +1969,7 @@
 
         // ---------- SAVED PREFERENCES ----------
         const PREF_KEY = 'quizMakerPrefs.v1';
-        let prefs = { theme: 'classic', marks: false, customBg: '#6d28d9', customText: '#ffffff', format: 'reel', recent: [] };
+        let prefs = { theme: 'classic', marks: false, customBg: '#6d28d9', customText: '#ffffff', format: 'reel', quality: '1080p', recent: [] };
 
         function loadPrefs() {
             try {
@@ -2043,8 +2070,10 @@
             document.getElementById('custom-bg').oninput = e => { prefs.customBg = e.target.value; savePrefs(); renderThemeUI(); };
             document.getElementById('custom-text').oninput = e => { prefs.customText = e.target.value; savePrefs(); renderThemeUI(); };
             document.getElementById('marks-toggle').onchange = e => { prefs.marks = e.target.checked; savePrefs(); renderThemeUI(); };
-            document.getElementById('video-format').value = prefs.format;
+            document.getElementById('video-format').value = prefs.format || 'reel';
             document.getElementById('video-format').onchange = e => { prefs.format = e.target.value; savePrefs(); };
+            document.getElementById('video-quality').value = prefs.quality || '1080p';
+            document.getElementById('video-quality').onchange = e => { prefs.quality = e.target.value; savePrefs(); };
             renderThemeUI();
         }
 
@@ -2199,7 +2228,10 @@
 
         function draw(q, opts, ansIdx, timer, num, timing) {
             ctx.save();
-            ctx.setTransform(1, 0, 0, 1, 0, 0);
+            const isVideo = canvas.width > canvas.height;
+            const logW = isVideo ? 1920 : 1080;
+            const scale = canvas.width / logW;
+            ctx.setTransform(scale, 0, 0, scale, 0, 0);
             ctx.globalAlpha = 1; ctx.shadowBlur = 0; ctx.shadowColor = 'rgba(0,0,0,0)';
             try { drawFrame(q, opts, ansIdx, timer, num, timing); } finally { ctx.restore(); }
         }
@@ -2207,7 +2239,7 @@
         function drawFrame(q, opts, ansIdx, timer, num, timing) {
             const T = currentTheme;
             const isVideo = canvas.width > canvas.height;
-            const W = canvas.width, H = canvas.height;
+            const W = isVideo ? 1920 : 1080, H = isVideo ? 1080 : 1920;
             const revealed = ansIdx >= 0;
             const now = timing ? timing.now : performance.now();
             const dt = timing ? timing.dt : Math.min(0.1, Math.max(0, (now - lastDrawAt) / 1000));
@@ -2216,8 +2248,8 @@
             lastDrawAt = now;
 
             // Background
-            if (bgCache && bgCache.width === W && bgCache.height === H) {
-                ctx.drawImage(bgCache, 0, 0);
+            if (bgCache) {
+                ctx.drawImage(bgCache, 0, 0, W, H);
             } else if (T.bg.type === 'solid') {
                 ctx.fillStyle = T.bg.c;
                 ctx.fillRect(0, 0, W, H);
