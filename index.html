@@ -1688,19 +1688,21 @@
 
                 const totalFrames = Math.ceil(totalDuration * fps);
                 let segIdx = 0;
+                let lastPaintedSeg = -1;
+                let lastYieldMs = performance.now();
                 barShown = 0;
                 for (let i = 0; i < totalFrames; i++) {
                     if (cancelled) throw new Error('CANCELLED');
                     if (encoderError) throw encoderError;
 
                     let vWaitMs = 0;
-                    while (vEnc.encodeQueueSize > 3) {
+                    while (vEnc.encodeQueueSize > 8) {
                         if (cancelled) throw new Error('CANCELLED');
                         if (encoderError) throw encoderError;
                         if (vEnc.state !== 'configured') throw new Error('VideoEncoder closed');
                         if (vWaitMs > 10000) throw new Error('VideoEncoder stalled');
-                        await new Promise(r => setTimeout(r, 15));
-                        vWaitMs += 15;
+                        await new Promise(r => setTimeout(r, 10));
+                        vWaitMs += 10;
                     }
 
                     const outT = i / fps;
@@ -1708,12 +1710,24 @@
                     while (segIdx < segments.length - 1 && simMs >= segments[segIdx].endMs) segIdx++;
                     const seg = segments[segIdx];
 
-                    draw(seg.q, seg.opts, seg.ansIdx, seg.timer, seg.num, {
-                        now: simMs,
-                        dt: 1 / fps,
-                        stepStart: seg.stepStartMs,
-                        optsShownAt: seg.optsShownAtMs
-                    });
+                    // Skip re-drawing identical static hold frames when falling '?' is off and animations settled
+                    const barTarget = seg.num / quizData.length;
+                    const isStaticFrame = lastPaintedSeg === segIdx
+                        && !currentTheme.marks
+                        && Math.abs(barTarget - barShown) < 0.0005
+                        && seg.timer === null
+                        && (seg.ansIdx < 0 || (simMs - seg.stepStartMs) > 380)
+                        && (seg.opts.length === 0 || (simMs - seg.optsShownAtMs - seg.opts.length * 90) > 380);
+
+                    if (!isStaticFrame) {
+                        draw(seg.q, seg.opts, seg.ansIdx, seg.timer, seg.num, {
+                            now: simMs,
+                            dt: 1 / fps,
+                            stepStart: seg.stepStartMs,
+                            optsShownAt: seg.optsShownAtMs
+                        });
+                        lastPaintedSeg = segIdx;
+                    }
 
                     const frame = new VideoFrame(canvas, {
                         timestamp: Math.round(outT * 1_000_000),
@@ -1722,10 +1736,12 @@
                     vEnc.encode(frame, { keyFrame: i % 30 === 0 });
                     frame.close();
 
-                    if (i % 4 === 0) {
+                    const nowMs = performance.now();
+                    if (nowMs - lastYieldMs >= 50) {
                         const pct = 15 + Math.round((i / totalFrames) * 82);
                         setExportProgress(pct, `Encoding MP4… ${pct}% (${i}/${totalFrames})`);
                         await new Promise(r => setTimeout(r, 0));
+                        lastYieldMs = performance.now();
                     }
                 }
 
@@ -2354,18 +2370,19 @@
         function finalizeExport() {
             stopTicker();
             muteExportSpeakers = false;
-            const mime = mediaRecorder.mimeType || 'video/webm';
-            const blob = new Blob(recordedChunks, { type: mime });
-            const ext = mime.includes('mp4') ? 'mp4' : 'webm';
 
-            triggerBlobDownload(blob, `Quiz_HD_${Date.now()}.${ext}`);
             if (!cancelled) {
+                const mime = mediaRecorder.mimeType || 'video/webm';
+                const blob = new Blob(recordedChunks, { type: mime });
+                const ext = mime.includes('mp4') ? 'mp4' : 'webm';
+                triggerBlobDownload(blob, `Quiz_HD_${Date.now()}.${ext}`);
                 setExportProgress(100, 'Download complete. Video saved.');
                 const pw = document.getElementById('ui-render').querySelector('.preview-wrapper');
                 if (pw) pw.classList.add('export-done');
                 playExportDoneSfx();
             } else {
-                statusMsg('Generation cancelled. Partial video saved.');
+                recordedChunks = [];
+                statusMsg('Export cancelled.');
             }
 
             document.getElementById('btn-cancel-export').classList.add('hidden');
